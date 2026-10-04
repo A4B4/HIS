@@ -97,6 +97,8 @@
 
 - 2026-10-04: 사용자 결정: UI/UX용 라이브러리는 용량 작아 유지 → react-native-svg·SVG 아이콘 복구. 경량화 대상은 UI 외(AsyncStorage·localization·dev-client 제거, arm64·R8 유지).
 
+- 2026-10-04: 첫 PC 빌드 실패: llama.rn 0.13.0-rc.6 gradle.properties가 rnllamaBuildFromSource=true 강제(prebuilt 무시) → OpenCL 커널 embed_kernel.py가 cp949로 읽다 UnicodeDecodeError. BAT 수정: PYTHONUTF8=1, python 확인, git pull 자동, prebuild --clean, `-PrnllamaVariants=rnllama,rnllama_v8,rnllama_v8_2_dotprod,rnllama_v8_2_dotprod_i8mm`(빌드 시간 단축, GPU 변형 제외 — n_gpu_layers 0이라 무관). 사용자 PC 로그에 async-storage가 보였음 = 이전 코드(git pull 안 됨).
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소

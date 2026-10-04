@@ -17,6 +17,10 @@ echo.
 echo [1/5] Checking tools
 where node >nul 2>nul || goto :no_node
 where npm >nul 2>nul || goto :no_node
+where python >nul 2>nul || goto :no_python
+rem llama.rn builds C++ from source and runs Python scripts; force UTF-8 (Korean Windows cp949 breaks them)
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 if not defined ANDROID_HOME if exist "%LOCALAPPDATA%\Android\Sdk" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 if not defined ANDROID_HOME goto :no_sdk
 if not defined JAVA_HOME if exist "%ProgramFiles%\Android\Android Studio\jbr\bin\java.exe" set "JAVA_HOME=%ProgramFiles%\Android\Android Studio\jbr"
@@ -25,18 +29,20 @@ where java >nul 2>nul || goto :no_java
 set "PATH=%ANDROID_HOME%\platform-tools;%PATH%"
 echo       Android SDK: %ANDROID_HOME%
 
-echo [2/5] Installing packages
+echo [2/5] Updating code and installing packages
+if exist .git (where git >nul 2>nul && call git pull --ff-only)
 call npm install --no-fund --no-audit
 if errorlevel 1 goto :fail
 
 echo [3/5] Generating Android project
 set "CI=1"
-call npx --yes expo prebuild -p android --no-install
+call npx --yes expo prebuild -p android --no-install --clean
 if errorlevel 1 goto :fail
 
-echo [4/5] Building APK. First build downloads Gradle files and can take 10+ minutes.
+echo [4/5] Building APK. First build compiles llama.cpp and can take 20-40 minutes.
+rem CPU variants: base + armv8 fallback + dotprod + dotprod/i8mm (8GB+ phones). Skips GPU/Hexagon and rare variants to cut build time.
 pushd android
-call gradlew.bat assembleRelease
+call gradlew.bat assembleRelease "-PrnllamaVariants=rnllama,rnllama_v8,rnllama_v8_2_dotprod,rnllama_v8_2_dotprod_i8mm"
 set "RC=%ERRORLEVEL%"
 popd
 if not "%RC%"=="0" goto :fail
@@ -122,6 +128,11 @@ goto :done
 
 :no_apk
 echo No APK found at %APK%. Run install_preview.bat without arguments first.
+goto :fail
+
+:no_python
+echo Python 3 is not installed. llama.rn needs it to build. Install from https://www.python.org/downloads/
+echo Check "Add python.exe to PATH" during setup, then run again.
 goto :fail
 
 :no_node
