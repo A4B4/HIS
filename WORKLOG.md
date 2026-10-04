@@ -29,7 +29,7 @@
 - `src/agent/` 3계층: MomentumSensor(위기·분위기·의도·일정 지각, 규칙 기반) → CognitiveRegulator(태세 결정 + 지침 최대 3개 + 자기 얘기 허용 여부) → ExecutionBottleneck(기억 자리 + 메시지 조립 + 추론 + guard). 흐름도 `docs/ARCHITECTURE.md`
 - `scripts/build-messages.ts` 오디션이 앱과 같은 파이프라인으로 메시지 생성
 - `src/agent/NeedJudge.ts` LLM 욕구 판단(감정 자유 서술 + 욕구 8가지: crisis·space·comfort·reassurance·attention·celebrate·playful·connect, JSON 스키마, 실패 시 규칙). 규칙 지각은 안전장치·보조·예비
-- `src/storage.ts` 대화+설정(`fbf.settings.v1`) → `src/kv.ts`(문서 폴더 JSON 파일, 웹 localStorage) (암호화 TODO)
+- `src/storage.ts` 대화·설정·♡·감정·관계 → `src/kv.ts`(문서 폴더 파일, **AES-256-GCM 암호화**, 키 = expo-secure-store/Android Keystore; 웹 localStorage 평문) · `src/seal.ts` 암복호(@noble/ciphers)
 - `src/memory/` 장기 기억(P1): logic.ts 순수(합치기·꺼내기·열린 고리·메모 블록), reflect.ts 추출 프롬프트·파싱(답장과 prefix 공유), store.ts kv 저장 + reflectPending, background.ts expo-background-task 유휴 정리(6h+)
 - `src/style.ts` 말투 맞추기(그녀 최근 40개 통계: 길이·ㅋㅋ·ㅠㅠ·이모지 → 특징 한 줄) · `src/favorites.ts` ♡ 답장 → 개인 예시 [그녀 묶음, 남친 묶음], `persona.shotsFor()` = 공통 few-shot + 개인 최근 2개
 - `src/mood.ts` 감정 흐름(하루 단위 total/heavy/crisis, 60일) → 패턴(최근 위기·3일 연속 힘듦·밝아짐·요일) 한 줄 + 먼저 안부 판단 · `src/relationship.ts` 기념일(한국식 1일째, 100/200/300/500/1000일 + N주년)
@@ -126,13 +126,14 @@
   - 시작일 `fbf.rel.v1`: 첫 메시지 시각(기존 대화는 첫 저장 메시지로 보정). 대화 삭제 = 기록·기념일 초기화
   - prompts v7.5: mood_label/mood_notes/weekdays/mood_checkin/milestone_note/labels/year. 테스트 55
 
+- 2026-10-05: **저장 암호화 + 사생활 강화**. kv 모든 값 `enc1:`+base64(nonce|GCM) — 대화·기억·♡·감정·일정·설정. 키 32바이트 expo-crypto 난수 → secure-store. 옛 평문은 읽고 다음 저장 때 암호화. 복호 실패 시 원본 `.bad` 보관 후 실패(덮어쓰기 손실 방지). `android.allowBackup=false`(구글 드라이브 백업 유출 차단), 불필요 권한 차단(SYSTEM_ALERT_WINDOW, READ/WRITE_EXTERNAL_STORAGE). 테스트 56. 미검증: Hermes에서 noble 속도(대화 500개 저장 시)
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
-3. 암호화 저장(SQLCipher + secure-store), 임베딩 검색(P4), 위젯
+3. 임베딩 검색(P4), 암호화 백업 내보내기/가져오기, 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
 3-2. 모델 다운로드 SHA-256 검증(손상·변조 시 재다운로드)
 3-3. 앱 무결성 로컬 모듈(서명 인증서 확인, soft-fail) — 첫 기기 빌드 성공 후
-3-4. 대화 로그 AES-256 암호화 저장(키: Android Keystore via expo-secure-store)
 4. 앱 이름/브랜드 확정
 5. (선택) Expo Router 전환 — AGENTS.md 권장. 화면 늘면 진행

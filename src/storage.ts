@@ -1,4 +1,4 @@
-// 로컬 저장(대화·설정, kv.ts JSON 파일). TODO: expo-secure-store 키 + AES 암호화(op-sqlite/SQLCipher)로 교체.
+// 로컬 저장(대화·설정·♡·감정·관계). kv.ts가 AES-256-GCM으로 암호화해 기기 안 파일에 저장.
 import * as AsyncStorage from './kv';
 import type { Msg } from './logic';
 import { DEFAULT_TYPE, type MbtiType } from './persona';
