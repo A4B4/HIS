@@ -15,6 +15,9 @@ const RESUME_KEY = 'fbf.model.resume.v1';
 const dir = () => `${FileSystem.documentDirectory}models/`;
 export const modelPath = () => `${dir()}${MODEL.file}`;
 export const sessionPath = () => `${dir()}prompt.session`; // 고정 프롬프트 KV 캐시 (llm.ts)
+// 기억 검색용 임베딩 모델 (선택, P4). 권장: multilingual-e5-small GGUF(Q8_0, 약 100MB대) — PC에서 받아 폰으로 복사 후 가져오기
+export const EMBED_MIN_BYTES = 10_000_000;
+export const embedPath = () => `${dir()}embed.gguf`;
 
 export type ModelStatus = 'missing' | 'partial' | 'ready';
 
@@ -72,6 +75,24 @@ export async function importModelFromDevice(): Promise<boolean> {
   await FileSystem.deleteAsync(sessionPath(), { idempotent: true }); // 다른 모델의 KV 캐시 무효
   await FileSystem.copyAsync({ from: a.uri, to: modelPath() });
   return (await modelStatus()) === 'ready';
+}
+
+export async function embedReady(): Promise<boolean> {
+  const info = await FileSystem.getInfoAsync(embedPath());
+  return info.exists && info.size >= EMBED_MIN_BYTES;
+}
+
+export async function importEmbedFromDevice(): Promise<boolean> {
+  const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false, type: '*/*' });
+  if (r.canceled || !r.assets?.[0] || !r.assets[0].name.toLowerCase().endsWith('.gguf')) return false;
+  await ensureDir();
+  await FileSystem.deleteAsync(embedPath(), { idempotent: true });
+  await FileSystem.copyAsync({ from: r.assets[0].uri, to: embedPath() });
+  return embedReady();
+}
+
+export async function deleteEmbed() {
+  await FileSystem.deleteAsync(embedPath(), { idempotent: true });
 }
 
 export async function deleteModel() {

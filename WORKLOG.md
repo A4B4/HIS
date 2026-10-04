@@ -34,6 +34,7 @@
 - `src/style.ts` 말투 맞추기(그녀 최근 40개 통계: 길이·ㅋㅋ·ㅠㅠ·이모지 → 특징 한 줄) · `src/favorites.ts` ♡ 답장 → 개인 예시 [그녀 묶음, 남친 묶음], `persona.shotsFor()` = 공통 few-shot + 개인 최근 2개
 - `src/mood.ts` 감정 흐름(하루 단위 total/heavy/crisis, 60일) → 패턴(최근 위기·3일 연속 힘듦·밝아짐·요일) 한 줄 + 먼저 안부 판단 · `src/relationship.ts` 기념일(한국식 1일째, 100/200/300/500/1000일 + N주년)
 - `src/backup.ts` 암호화 백업 파일(.his: scrypt N=2^14 비밀번호 키 → AES-256-GCM, 알려진 키만 복원) · `src/backupIO.ts` 공유 시트(expo-sharing)로 Drive 등에 저장 / DocumentPicker로 복원 · `src/components/BackupSection.tsx`
+- `src/memory/vectors.ts` P4 의미 검색(선택): int8 임베딩, 코사인 0.8→0.9 구간 0~3점 가산. 임베딩 모델 `models/embed.gguf`(설정에서 가져오기, 권장 multilingual-e5-small GGUF), llm.ts 별도 embedding 컨텍스트(n_ctx 512), 벡터 `fbf.memvec.v1`
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -134,10 +135,13 @@
 
 - 2026-10-05: 평가 세트 24→40(s25~s40 ×3언어). 규칙만: 77/120, **규칙 확정 오답 0**, 나머지 54건 LLM 판단 대상(하이브리드). 발견: s36 간접 위기("다 끝내버리면 편해질까", "ended everything", "全部終わりにしたら")를 규칙이 놓침 → guard CRISIS 보강(오탐 방지 테스트 포함). `scripts/rules-accuracy.ts`. ♡: 늦게 도착한 선톡 말풍선(proactive) 묶음에서 제외. PC 확인 필요: `python audition\run.py ... --ids s25,...,s40` 하이브리드 정확도
 
+- 2026-10-05: **기억 오디션 1차**(사용자 PC, gemma_mem1, v7.3): extract 6/8 · thread 3/8 · recall 5/8, 추출 8~30초(PC CPU). 원인: ① thread 과소(싸움→person만, 아픈 강아지→fact만) ② 취향을 thread로(sushi) ③ 은어 주제어(엽떡) ④ 긴 주제어("親友のゆき", "転職面接")가 메시지에 그대로 없어 꺼내기 실패. 조치 v7.6: reflect 지시에 "한 메시지에서 person+thread 동시", "취향은 like/dislike", "주제어는 평범한 단어" 추가 + `keyMatch` 부분 일치(핵심 2~4글자/영단어 4자+). 재측정 필요
+- 2026-10-05: **P4 의미 검색(선택)**: 임베딩 모델 파일 있으면 질의 임베딩(3초 제한) + 기억 벡터 코사인 가산("그 사람"→팀장). 돌아보기 후 새/바뀐 기억만 임베딩. 설정 > AI 모델에 가져오기/삭제, 성능 `embed ms`. 임계값 0.8/0.9는 실측 전 기본값. 테스트 60. 미검증: 기기에서 2번째 llama 컨텍스트 메모리·속도, e5 GGUF 호환
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
-3. 임베딩 검색(P4), 위젯
+3. P4 임계값 실측 조정, 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
 3-2. 모델 다운로드 SHA-256 검증(손상·변조 시 재다운로드)
 3-3. 앱 무결성 로컬 모듈(서명 인증서 확인, soft-fail) — 첫 기기 빌드 성공 후

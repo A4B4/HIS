@@ -14,6 +14,8 @@ export interface Engine {
   structured?(messages: ChatMsg[], schema: object, opts: { nPredict: number; background?: boolean }): Promise<string>;
   // 모델 로드 + 고정 프롬프트 앞부분 미리 계산 (첫 답장 지연 단축)
   warm?(lang: Lang, type: MbtiType): Promise<void>;
+  // 문장 임베딩 (선택: 기억 검색 모델 파일이 있을 때만, 없으면 null)
+  embed?(text: string, kind: 'query' | 'passage'): Promise<number[] | null>;
 }
 
 const canned: Record<Lang, Record<'sad' | 'tired' | 'happy' | 'default', string[]>> = {

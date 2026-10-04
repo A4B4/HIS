@@ -85,3 +85,12 @@ test('runTurn: memory goes into note, never in crisis', async () => {
   await runTurn(fake, h, '요즘 그냥 사라지고 싶어', 'ko', 'ENFJ', new Date(NOW), false, '[기억]\n- 팀장');
   assert.doesNotMatch(notes[1]!, /기억/);
 });
+
+test('keyMatch: partial subject in long keys (audition m07/m08)', async () => {
+  const { keyMatch } = await import('../memory/logic');
+  assert.equal(keyMatch('팀장', '오늘도 팀장이'), 3);
+  assert.equal(keyMatch('親友のゆき', 'ゆきからLINE来た'), 2);
+  assert.equal(keyMatch('転職面接', '面接の結果まだ来ない'), 2);
+  assert.equal(keyMatch('roommate Mina', 'Mina found a place'), 2);
+  assert.equal(keyMatch('코코', '오늘 날씨 좋다'), 0);
+});

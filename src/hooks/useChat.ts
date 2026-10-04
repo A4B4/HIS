@@ -19,7 +19,7 @@ import { checkinNote, logTurn, markCheckedIn, moodNote, moodPattern, needsChecki
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
 import { styleNote } from '../style';
-import { clearMemory, loadMemory, markAsked, reflectPending } from '../memory/store';
+import { clearMemory, loadMemory, loadVectors, markAsked, reflectPending } from '../memory/store';
 import { memoryNote, recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
@@ -160,7 +160,9 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
         const t0 = Date.now();
         // 판단 블록 뒤에 붙는 맥락: 관련 기억 + 그녀 말투 (위기 땐 runTurn이 제외)
         const moodLogs = await loadMood();
-        const context = [memoryNote(recallMemories(await loadMemory(), userText, t0), l), moodNote(moodPattern(moodLogs, t0), l), styleNote(history, l)]
+        const q = eng.embed ? await Promise.race([eng.embed(userText, 'query').catch(() => null), wait(3000).then(() => null)]) : null;
+        const sem = q ? { q, vecs: await loadVectors() } : undefined; // 의미 검색 (임베딩 모델 있을 때만)
+        const context = [memoryNote(recallMemories(await loadMemory(), userText, t0, 3, sem), l), moodNote(moodPattern(moodLogs, t0), l), styleNote(history, l)]
           .filter(Boolean)
           .join('\n');
         // 지각 → 판단 → 실행 (src/agent)

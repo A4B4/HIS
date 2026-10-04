@@ -3,6 +3,7 @@
 // 꺼내기는 규칙 기반(주제어·글자 겹침·중요도·최근성) → 추가 모델·지연 없음. 임베딩 검색은 P4.
 import type { Lang } from '../i18n';
 import prompts from '../prompts.json';
+import { cosine, dequantize, semanticBonus, type VecMap } from './vectors';
 
 export type MemoryKind = 'person' | 'like' | 'dislike' | 'fact' | 'thread' | 'relationship';
 export const KINDS: MemoryKind[] = ['person', 'like', 'dislike', 'fact', 'thread', 'relationship'];
@@ -68,8 +69,20 @@ function grams(s: string): Set<string> {
   return out;
 }
 
+// 주제어 일치: 그대로 포함 3점, 부분 일치(주제어가 "親友のゆき"·"이직 면접"처럼 길 때 핵심어 2글자+ 또는 영단어 4자+) 2점
+export function keyMatch(key: string, text: string): number {
+  const k = key.toLowerCase().trim();
+  const t = text.toLowerCase();
+  if (k.length >= 2 && t.includes(k)) return 3;
+  for (const w of k.match(/[a-z]{4,}/g) ?? []) if (t.includes(w)) return 2;
+  const cjk = k.replace(/[^\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, ' ');
+  for (const w of cjk.split(' ').filter((x) => x.length >= 2))
+    for (let n = Math.min(w.length, 4); n >= 2; n--) for (let i = 0; i + n <= w.length; i++) if (t.includes(w.slice(i, i + n))) return n >= 3 ? 3 : 2;
+  return 0;
+}
+
 export function scoreMemory(m: Memory, text: string, now: number): number {
-  const keyHit = m.key.length >= 2 && text.toLowerCase().includes(m.key.toLowerCase()) ? 3 : 0;
+  const keyHit = keyMatch(m.key, text);
   const g = grams(text);
   let overlap = 0;
   for (const x of grams(m.text)) if (g.has(x)) overlap++;
@@ -78,9 +91,11 @@ export function scoreMemory(m: Memory, text: string, now: number): number {
 }
 
 // 지금 메시지와 관련 있는 기억 최대 k개. 주제어가 나오거나 내용이 충분히 겹칠 때만 (억지 회상 방지)
-export function recallMemories(store: MemoryStore, text: string, now: number, k = 3): Memory[] {
+// sem: 임베딩 모델이 있으면 질의 벡터 + 기억 벡터 → 뜻이 비슷하면 가산 ("그 사람" → 팀장)
+export function recallMemories(store: MemoryStore, text: string, now: number, k = 3, sem?: { q: number[]; vecs: VecMap }): Memory[] {
+  const bonus = (m: Memory) => (sem?.vecs[m.id] ? semanticBonus(cosine(sem.q, dequantize(sem.vecs[m.id].v))) : 0);
   return store.items
-    .map((m) => ({ m, s: scoreMemory(m, text, now) }))
+    .map((m) => ({ m, s: scoreMemory(m, text, now) + bonus(m) }))
     .filter((x) => x.s >= 3)
     .sort((a, b) => b.s - a.s)
     .slice(0, k)
