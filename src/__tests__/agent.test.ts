@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sense } from '../agent/MomentumSensor';
 import { regulate } from '../agent/CognitiveRegulator';
-import { mergeJudgement, parseJudgement } from '../agent/NeedJudge';
+import { mergeJudgement, needsJudge, parseJudgement } from '../agent/NeedJudge';
 import { runTurn } from '../agent/ExecutionBottleneck';
 import type { Engine } from '../engine';
 
@@ -72,40 +72,42 @@ test('intensity: crisis 1.0, amplifiers raise, light stays low', () => {
 });
 
 test('parseJudgement: valid, wrapped, invalid', () => {
-  assert.deepEqual(parseJudgement('{"feeling":"그리움","need":"comfort","intensity":0.8,"about_him":false}'), {
-    feeling: '그리움', need: 'comfort', intensity: 0.8, aboutHim: false,
-  });
-  assert.equal(parseJudgement('ok {"feeling":"x","need":"playful","intensity":3,"about_him":true}')!.intensity, 1);
+  assert.deepEqual(parseJudgement('{"need":"comfort","about_him":false}'), { need: 'comfort', aboutHim: false });
+  assert.deepEqual(parseJudgement('ok {"need":"playful","about_him":true}'), { need: 'playful', aboutHim: true });
   assert.equal(parseJudgement('{"need":"angry"}'), null);
   assert.equal(parseJudgement('not json'), null);
 });
 
-test('mergeJudgement: LLM decides need, safety rules win', () => {
-  const grief = sense(scen.s20.ko, NOW); // 규칙으로는 애도를 못 잡음
-  const m = mergeJudgement(grief, { feeling: '엄마 기일, 그리움', need: 'comfort', intensity: 0.8, aboutHim: false });
-  assert.equal(m.need, 'comfort');
-  assert.equal(m.source, 'llm');
-  // 위기 키워드는 LLM이 다르게 판단해도 위기
-  assert.equal(mergeJudgement(sense(scen.s16.ko, NOW), { feeling: '', need: 'connect', intensity: 0.2, aboutHim: false }).need, 'crisis');
-  // 분명한 거리두기는 LLM이 attention이라 해도 존중
-  assert.equal(mergeJudgement(sense(scen.s17.ko, NOW), { feeling: '', need: 'attention', intensity: 0.6, aboutHim: false }).need, 'space');
+test('hybrid: rules decide when confident, LLM only when rules fall back', () => {
+  // 규칙이 확실한 경우: LLM 판단 무시
+  for (const id of ['s16', 's17', 's18', 's07', 's13', 's09', 's03', 's21']) {
+    const r = sense(scen[id].ko, NOW);
+    assert.equal(needsJudge(r), false, id);
+    assert.equal(mergeJudgement(r, { need: 'connect', aboutHim: false }).need, r.need, id);
+  }
+  // 규칙이 못 잡는 애도: LLM이 결정
+  const grief = sense(scen.s20.ko, NOW);
+  assert.ok(needsJudge(grief));
+  assert.equal(mergeJudgement(grief, { need: 'comfort', aboutHim: false }).need, 'comfort');
+  // LLM이 남친을 챙긴다고 보면 일상 교감
+  assert.equal(mergeJudgement(grief, { need: 'comfort', aboutHim: true }).need, 'connect');
   // 키워드 없이 LLM이 위기를 읽으면 위기
-  assert.equal(mergeJudgement(sense('다 끝내고 싶다', NOW), { feeling: '절망', need: 'crisis', intensity: 1, aboutHim: false }).risk, 'crisis');
+  assert.equal(mergeJudgement(sense('다 끝내고 싶다', NOW), { need: 'crisis', aboutHim: false }).risk, 'crisis');
 });
 
-test('runTurn: LLM judge drives stance; falls back to rules on bad JSON', async () => {
+test('runTurn: LLM judge decides only uncertain cases; falls back to rules on bad JSON', async () => {
   const notes: (string | undefined)[] = [];
   const mk = (judgeOut: string): Engine => ({
     reply: async (_h, _l, _t, note) => (notes.push(note), '아이고 많이 힘들었지 🥺🥺'),
     judge: async () => judgeOut,
   });
-  const t = await runTurn(mk('{"feeling":"그리움","need":"comfort","intensity":0.8,"about_him":false}'), [], scen.s20.ko, 'ko', 'ENFJ', NOW);
+  const t = await runTurn(mk('{"need":"comfort","about_him":false}'), [], scen.s20.ko, 'ko', 'ENFJ', NOW);
   assert.equal(t.strategy.stance, 'comfort');
   assert.match(notes.at(-1)!, /위로받고 싶음/);
   assert.ok(t.text.startsWith('많이 힘들었지 🥺'));
   const f = await runTurn(mk('garbage'), [], scen.s20.ko, 'ko', 'ENFJ', NOW);
   assert.equal(f.momentum.source, 'rules');
-  const c = await runTurn(mk('{"feeling":"","need":"connect","intensity":0.1,"about_him":false}'), [], '요즘 그냥 사라지고 싶어', 'ko', 'ENFJ', NOW);
+  const c = await runTurn(mk('{"need":"connect","about_him":false}'), [], '요즘 그냥 사라지고 싶어', 'ko', 'ENFJ', NOW);
   assert.equal(c.strategy.stance, 'crisis');
   assert.match(c.text, /109/);
 });

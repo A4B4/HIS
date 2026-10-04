@@ -6,7 +6,7 @@ import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import type { MbtiType } from '../persona';
 import { sense, type Momentum } from './MomentumSensor';
-import { judgeNeed, mergeJudgement } from './NeedJudge';
+import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
 import { regulate, type Strategy } from './CognitiveRegulator';
 
 export interface Turn {
@@ -30,7 +30,8 @@ export async function runTurn(
   aiSense = true, // LLM 욕구 판단 사용 (엔진이 지원할 때)
 ): Promise<Turn> {
   const rules = sense(userText, now);
-  const momentum = aiSense ? mergeJudgement(rules, await judgeNeed(engine, recall(history), lang, type)) : rules;
+  // 규칙이 확실하면 LLM 판단을 건너뜀 (지연 절약)
+  const momentum = aiSense && needsJudge(rules) ? mergeJudgement(rules, await judgeNeed(engine, recall(history), lang, type)) : rules;
   const strategy = regulate(momentum, lang, now);
   const raw = await engine.reply(recall(history), lang, type, strategy.note || undefined);
   return { text: finalizeReply(userText, raw, lang), momentum, strategy };
