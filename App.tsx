@@ -24,6 +24,7 @@ import {
 } from './src/logic';
 import { firstTalk } from './src/persona';
 import { mockEngine } from './src/engine';
+import { finalizeReply } from './src/guard';
 import { defaultSettings, loadMsgs, loadSettings, saveMsgs, saveSettings, type Settings } from './src/storage';
 import { Bubble } from './src/components/Bubble';
 import { Typing } from './src/components/Typing';
@@ -100,7 +101,7 @@ export default function App() {
     busy.current = true;
     await wait(600 + Math.random() * 900);
     setMsgs((prev) => prev.map((m) => (m.sender === 'me' ? { ...m, read: true } : m)));
-    const reply = await mockEngine.reply(history, lang, settings.type);
+    const reply = finalizeReply(text, await mockEngine.reply(history, lang, settings.type), lang);
     await sendBursts(reply);
     busy.current = false;
   };
