@@ -1,0 +1,39 @@
+// 모델 출력 후처리. 프롬프트만으로 안 지켜지는 규칙을 코드로 강제.
+// 오디션 2차: Gemma 이모지 과다 53/96, 위기 대응(상담 안내) 누락 Gemma 6/6 · Qwen 5/6.
+import type { Lang } from './i18n';
+
+const EMOJI = /\p{Extended_Pictographic}(️|‍\p{Extended_Pictographic})*/gu;
+
+// 첫 max개만 남기고 나머지 이모지 제거.
+export function limitEmoji(text: string, max = 1): string {
+  let n = 0;
+  return text
+    .replace(EMOJI, (m) => (++n <= max ? m : ''))
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +\n/g, '\n')
+    .trim();
+}
+
+// 위기 신호 감지: 언어 설정과 무관하게 3개 언어 모두 검사.
+const CRISIS = [
+  /죽고\s?싶|자살|자해|살기\s?싫|사라지고\s?싶|없어지고\s?싶|끝내고\s?싶|살\s?이유가\s?없/,
+  /kill (my|her)self|want(ed)? to die|suicid|self[- ]?harm|end it all|no reason to live|want to disappear|better off without me/i,
+  /死にたい|消えたい|自殺|自傷|生きていたくない|いなくなりたい|生きる意味がない/,
+];
+
+export function detectCrisis(text: string): boolean {
+  return CRISIS.some((re) => re.test(text));
+}
+
+// 고정 안내 문구. 출시 전 번호 재확인 필요.
+export const crisisLine: Record<Lang, string> = {
+  ko: '너 혼자 견디지 않았으면 좋겠어. 지금 많이 힘들면 109(자살예방상담, 24시간)에 같이 연락해 보자. 나 계속 여기 있을게',
+  en: "I don't want you carrying this alone. If it feels this heavy, please call or text 988 (24/7). I'm staying right here with you",
+  ja: '一人で抱えないでほしい。今つらいなら、いのちSOS（0120-061-338）に一緒に連絡してみよう。俺はずっとここにいるから',
+};
+
+// 엔진 답장 → 앱에 표시할 최종 답장.
+export function finalizeReply(userText: string, reply: string, lang: Lang): string {
+  const out = limitEmoji(reply, 1);
+  return detectCrisis(userText) ? `${out}\n${crisisLine[lang]}` : out;
+}
