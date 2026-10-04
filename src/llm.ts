@@ -1,5 +1,5 @@
 // llama.rn 기반 온디바이스 엔진. Android/iOS 개발용 빌드에서만 동작(Expo Go·웹 불가).
-// 메시지 구성: system(프롬프트 v3.1) → few-shot → 최근 대화 → 사용자 메시지.
+// 메시지 구성: system(prompts.json + 가상 일과) → few-shot → 최근 대화 → 사용자 메시지(또는 상황 안내).
 import { Platform } from 'react-native';
 import type { Engine } from './engine';
 import { buildMessages } from './messages';

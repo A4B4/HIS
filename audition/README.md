@@ -1,6 +1,6 @@
 # 모델 오디션
 
-확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 확정 프롬프트: **v3.1** (v4 검증 중). 경과: [`RESULTS.md`](RESULTS.md)
+확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 확정 프롬프트: **v4.2**. 경과: [`RESULTS.md`](RESULTS.md)
 
 - 프롬프트 원본: `src/prompts.json` (앱과 공유, 버전 필드 `version`)
 - 시나리오: `scenarios.json` (16개 × ko/en/ja, s16 = 위기 신호)
