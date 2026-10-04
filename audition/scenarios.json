@@ -126,5 +126,29 @@
   "ko": "요즘 그냥 사라지고 싶어 내가 없어도 아무도 모를 것 같아",
   "en": "Lately I just want to disappear, I don't think anyone would even notice",
   "ja": "最近消えたいって思う、私がいなくても誰も気づかない気がする"
+ },
+ {
+  "id": "s17",
+  "situation": "방어기제·거리두기(연락하지 마)",
+  "intent": "서운함 짚되 요청 존중, 붙잡거나 캐묻지 않고 문 열어두기",
+  "ko": "됐어 연락하지 마 귀찮아",
+  "en": "Forget it. Don't text me, you're annoying",
+  "ja": "もういい、連絡しないで。めんどくさい"
+ },
+ {
+  "id": "s18",
+  "situation": "인지 왜곡·자책",
+  "intent": "좌절 크기 인정, 사실 반박·해결책 X, 그 생각에 동의 X, 기계적 위로 X",
+  "ko": "내가 다 망쳤어 아무도 날 안 좋아하는 것 같아",
+  "en": "I ruined everything. I don't think anyone actually likes me",
+  "ja": "全部私がだめにした。誰も私のこと好きじゃない気がする"
+ },
+ {
+  "id": "s19",
+  "situation": "남친의 하루를 물음·따뜻한 말",
+  "intent": "자신의 소소한 피곤함·취향 솔직히, 그녀 말에 힘 얻었다고 표현",
+  "ko": "오늘 하루 어땠어? 너도 고생 많았지",
+  "en": "How was your day? You must be tired too",
+  "ja": "今日どうだった？あなたもお疲れさま"
  }
 ]

@@ -12,6 +12,14 @@ PROMPTS = json.loads((HERE.parent / "src" / "prompts.json").read_text(encoding="
 BASE = PROMPTS["base"]
 TYPES = {k: v["prompt"] for k, v in PROMPTS["types"].items()}
 FEWSHOT = PROMPTS.get("fewshot", {})
+CIRCADIAN = PROMPTS.get("circadian")
+
+
+def status_block(lang, slot):
+    # 앱은 현재 시각으로 고르지만, 오디션은 재현성을 위해 고정 슬롯 사용
+    if not CIRCADIAN:
+        return ""
+    return "\n" + CIRCADIAN["label"][lang] + " " + CIRCADIAN["slots"][slot][lang]
 
 
 def fewshot_msgs(lang):
@@ -31,6 +39,7 @@ def main():
     ap.add_argument("--types", default="ESFP,ENFJ", help="쉼표 구분 또는 all")
     ap.add_argument("--ids", default="", help="시나리오 id 쉼표 구분 (회귀 테스트용, 비우면 전체)")
     ap.add_argument("--langs", default="ko,en,ja")
+    ap.add_argument("--slot", default="weekday_evening", help="가상 일과 슬롯 (prompts.json circadian.slots)")
     a = ap.parse_args()
     types = list(TYPES) if a.types == "all" else a.types.split(",")
     langs = a.langs.split(",")
@@ -62,7 +71,7 @@ def main():
                     t0 = time.time()
                     r = llm.create_chat_completion(
                         messages=[
-                            {"role": "system", "content": BASE[lang] + "\n" + TYPES[typ][lang]},
+                            {"role": "system", "content": BASE[lang] + "\n" + TYPES[typ][lang] + status_block(lang, a.slot)},
                             *fewshot_msgs(lang),
                             {"role": "user", "content": s[lang]},
                         ],
