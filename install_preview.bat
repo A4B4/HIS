@@ -1,65 +1,91 @@
 @echo off
 setlocal EnableExtensions
-rem HIS preview APK: build on EAS, download, install on Android phone via USB.
-rem Usage: install_preview.bat          build + download + install
-rem        install_preview.bat skip     skip build, install latest finished preview build
+rem HIS preview app: build an APK on this PC and install it on an Android phone via USB.
+rem No Expo account, no dev server. The app runs on its own after install.
+rem Usage: install_preview.bat           local build (needs Android Studio) + install
+rem        install_preview.bat install   install the last built APK only
+rem        install_preview.bat eas       build on Expo cloud instead (needs Expo account, no Android Studio)
 cd /d "%~dp0"
 title HIS preview install
 set "APK=%CD%\dist\his-preview.apk"
 set "MODEL=%CD%\audition\models\gemma-4-E4B-it-Q4_K_M.gguf"
 set "EAS=npx --yes eas-cli@latest"
+if /i "%~1"=="install" goto :find_adb
+if /i "%~1"=="eas" goto :eas
 
 echo.
-echo [1/6] Checking tools
+echo [1/5] Checking tools
 where node >nul 2>nul || goto :no_node
 where npm >nul 2>nul || goto :no_node
+if not defined ANDROID_HOME if exist "%LOCALAPPDATA%\Android\Sdk" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
+if not defined ANDROID_HOME goto :no_sdk
+if not defined JAVA_HOME if exist "%ProgramFiles%\Android\Android Studio\jbr\bin\java.exe" set "JAVA_HOME=%ProgramFiles%\Android\Android Studio\jbr"
+if defined JAVA_HOME set "PATH=%JAVA_HOME%\bin;%PATH%"
+where java >nul 2>nul || goto :no_java
+set "PATH=%ANDROID_HOME%\platform-tools;%PATH%"
+echo       Android SDK: %ANDROID_HOME%
 
-echo [2/6] Installing packages
+echo [2/5] Installing packages
 call npm install --no-fund --no-audit
 if errorlevel 1 goto :fail
 
-echo [3/6] Checking Expo account
+echo [3/5] Generating Android project
+set "CI=1"
+call npx --yes expo prebuild -p android --no-install
+if errorlevel 1 goto :fail
+
+echo [4/5] Building APK. First build downloads Gradle files and can take 10+ minutes.
+pushd android
+call gradlew.bat assembleRelease
+set "RC=%ERRORLEVEL%"
+popd
+if not "%RC%"=="0" goto :fail
+if not exist dist mkdir dist
+copy /y "android\app\build\outputs\apk\release\app-release.apk" "%APK%" >nul
+if errorlevel 1 goto :fail
+echo       Saved: %APK%
+goto :find_adb
+
+:eas
+echo.
+echo Building on Expo cloud. Log in with your Expo account if asked.
+call npm install --no-fund --no-audit
+if errorlevel 1 goto :fail
 call %EAS% whoami >nul 2>nul
-if not errorlevel 1 goto :logged_in
-echo Please log in to your Expo account. Free account is enough.
+if not errorlevel 1 goto :eas_logged_in
 call %EAS% login
 if errorlevel 1 goto :fail
-:logged_in
+:eas_logged_in
 findstr /c:"projectId" app.json >nul 2>nul
-if not errorlevel 1 goto :initialized
-echo Linking this folder to an EAS project - first time only
+if not errorlevel 1 goto :eas_build
 call %EAS% init
 if errorlevel 1 goto :fail
-:initialized
-
-if /i "%~1"=="skip" goto :download
-echo [4/6] Building preview APK on EAS cloud. This can take 10 to 40 minutes.
-echo       If asked to generate a new Android keystore, answer Y.
+:eas_build
+echo If asked to generate a new Android keystore, answer Y.
 call %EAS% build -p android --profile preview
 if errorlevel 1 goto :fail
-
-:download
-echo [5/6] Downloading latest preview APK
 if not exist dist mkdir dist
 call %EAS% build:list -p android -e preview --status finished --limit 1 --json --non-interactive > dist\build.json
 if errorlevel 1 goto :fail
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $b = @(Get-Content -Raw 'dist\build.json' | ConvertFrom-Json)[0]; $u = $b.artifacts.buildUrl; if (-not $u) { Write-Host 'No finished preview build found.'; exit 2 }; Set-Content -Path 'dist\apk_url.txt' -Value $u; Invoke-WebRequest -Uri $u -OutFile 'dist\his-preview.apk'"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $b = @(Get-Content -Raw 'dist\build.json' | ConvertFrom-Json)[0]; $u = $b.artifacts.buildUrl; if (-not $u) { Write-Host 'No finished preview build found.'; exit 2 }; Invoke-WebRequest -Uri $u -OutFile 'dist\his-preview.apk'"
 if errorlevel 1 goto :fail
 echo       Saved: %APK%
 
-:install
-echo [6/6] Installing on phone
+:find_adb
+echo [5/5] Installing on phone
+if not exist "%APK%" goto :no_apk
 set "ADB="
 where adb >nul 2>nul && set "ADB=adb"
 if not defined ADB if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" set "ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
 if not defined ADB goto :manual
+
+:install
 "%ADB%" start-server >nul 2>nul
 "%ADB%" get-state >nul 2>nul
 if errorlevel 1 goto :no_device
 "%ADB%" install -r "%APK%"
 if errorlevel 1 goto :install_failed
 echo       Installed.
-
 if not exist "%MODEL%" goto :done
 "%ADB%" shell ls /sdcard/Download/gemma-4-E4B-it-Q4_K_M.gguf >nul 2>nul
 if not errorlevel 1 goto :done
@@ -81,22 +107,39 @@ goto :install
 
 :install_failed
 echo.
-echo Install failed. If it says UPDATE_INCOMPATIBLE, an app with a different signature is installed.
-echo Uninstall HIS on the phone first. Note: this also deletes the model inside the app.
-echo Samsung: if Auto Blocker is on, USB install and APK install are blocked. Turn it off while testing.
+echo Install failed. If it says UPDATE_INCOMPATIBLE, an app with a different signature is installed
+echo (for example an earlier Expo cloud build). Uninstall HIS on the phone first.
+echo Note: this also deletes the model inside the app.
+echo Samsung: if Auto Blocker is on, USB install is blocked. Turn it off while testing.
 goto :fail
 
 :manual
 echo.
-echo adb not available or skipped. Install manually:
-echo   1. Copy %APK% to the phone and open it, or
-echo   2. Open this link on the phone:
-if exist dist\apk_url.txt type dist\apk_url.txt
+echo adb not available or skipped. Copy this file to the phone and open it:
+echo   %APK%
 echo   Allow "install unknown apps" when asked. Samsung: turn off Auto Blocker first.
 goto :done
 
+:no_apk
+echo No APK found at %APK%. Run install_preview.bat without arguments first.
+goto :fail
+
 :no_node
 echo Node.js is not installed. Install the LTS version from https://nodejs.org and run again.
+goto :fail
+
+:no_sdk
+echo.
+echo Android SDK not found. Choose one:
+echo   1. Install Android Studio from https://developer.android.com/studio
+echo      Open it once and finish the setup wizard so the SDK is installed, then run this again.
+echo   2. Or build on Expo cloud without Android Studio: install_preview.bat eas
+goto :fail
+
+:no_java
+echo.
+echo Java not found. Install Android Studio - it includes Java - and run this again,
+echo or set JAVA_HOME to a JDK 17 folder.
 goto :fail
 
 :fail

@@ -37,7 +37,7 @@
 ## 실행
 - 패키지 설치: `EXPO_OFFLINE=1 npx expo install <pkg>` (api.expo.dev 프록시 차단)
 - 타입체크 `npx tsc --noEmit`(noUnusedLocals) · 테스트 `npm test` · 린트 `EXPO_OFFLINE=1 npm run lint` · 웹 `EXPO_OFFLINE=1 npx expo export -p web`
-- 휴대폰 설치(Windows): `install_preview.bat` (EAS preview 빌드 → APK 다운로드 → adb 설치 → 모델 복사)
+- 휴대폰 설치(Windows): `install_preview.bat` (로컬 prebuild+gradlew release APK → adb 설치 → 모델 복사, Android Studio 필요). `install`=재설치만, `eas`=클라우드 빌드
 
 ## 로그
 - 2026-10-04: 이전 세션 산출물 유실(미push) → 요약 기반 재작성. 웹 프리뷰 OK. 한글 줄바꿈 해결(web keep-all / iOS hangul-word / Android U+2060). 화면 문구 다국어 해결.
@@ -89,6 +89,8 @@
 - 2026-10-04: v7 판단 측정(72건): AI 53 / 규칙 54 / 하이브리드 63. AI는 새 감정에 강함(10/15 vs 5/15)·위로 쏠림·판단 9~14초(PC). → v7.1 하이브리드: 규칙이 확실하면 규칙(LLM 생략), 기본값일 때만 LLM(시나리오 기준 호출 21/72). 판단 스키마 축소(need·about_him), 지시 보강. 결론: 4B 단독 자율 판단은 아직 규칙보다 낫지 않음 → 규칙(빠르고 정확한 단서) + AI(규칙 밖 감정) 분업.
 
 - 2026-10-04: v7.1 측정: 하이브리드 69/72(96%), AI 단독 53→60, 새 감정 15/15, 답장 욕구 24/24. 남은 오판 s15(머리 자랑→위로). guard에 '목소리'→'말투'(ko)·'your voice'→'your words'(en) 교정 추가. **v7.1 확정**, 다음은 휴대폰 실측.
+
+- 2026-10-04: install_preview.bat 기본을 로컬 빌드로 변경(Expo 계정·dev 서버 불필요): ANDROID_HOME/JAVA_HOME 자동 탐지(Android Studio jbr) → prebuild → assembleRelease(디버그 키 서명) → dist\his-preview.apk → adb. EAS는 `eas` 인자로 유지. docs/ANDROID.md 갱신.
 
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
