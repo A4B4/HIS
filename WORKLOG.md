@@ -88,10 +88,10 @@
 
 - 2026-10-04: v7 판단 측정(72건): AI 53 / 규칙 54 / 하이브리드 63. AI는 새 감정에 강함(10/15 vs 5/15)·위로 쏠림·판단 9~14초(PC). → v7.1 하이브리드: 규칙이 확실하면 규칙(LLM 생략), 기본값일 때만 LLM(시나리오 기준 호출 21/72). 판단 스키마 축소(need·about_him), 지시 보강. 결론: 4B 단독 자율 판단은 아직 규칙보다 낫지 않음 → 규칙(빠르고 정확한 단서) + AI(규칙 밖 감정) 분업.
 
+- 2026-10-04: v7.1 측정: 하이브리드 69/72(96%), AI 단독 53→60, 새 감정 15/15, 답장 욕구 24/24. 남은 오판 s15(머리 자랑→위로). guard에 '목소리'→'말투'(ko)·'your voice'→'your words'(en) 교정 추가. **v7.1 확정**, 다음은 휴대폰 실측.
+
 ## TODO
-1-1. v7.1 판단 재측정(PC): `--name gemma_judge71 --judge-only --types ENFJ` → hybrid 정확도·시간 확인
-1-0. v7.1 답장 회귀: `--name gemma_v71 --ids s02,s03,s07,s13,s16,s17,s18,s19,s20,s21,s22,s23 --langs ko`
-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
+1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)

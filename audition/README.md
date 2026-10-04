@@ -1,6 +1,6 @@
 # 모델 오디션
 
-확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 프롬프트: **v7** (LLM 욕구 판단 + 3계층, 검증 중). 경과: [`RESULTS.md`](RESULTS.md)
+확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 확정: **v7.1** (규칙 + LLM 하이브리드 욕구 판단, 판단 정확도 96%). 경과: [`RESULTS.md`](RESULTS.md)
 
 - 프롬프트 원본: `src/prompts.json` (앱과 공유). 메시지는 앱과 같은 파이프라인(`scripts/build-messages.ts`)으로 생성 → **Node.js 필요**
 - 결과에 `stance`(판단 태세)·`directives`(주입된 지침)가 함께 기록됨

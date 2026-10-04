@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectCrisis, finalizeReply, limitEmoji, stripOpener } from '../guard';
+import { detectCrisis, finalizeReply, fixTextingWords, limitEmoji, stripOpener } from '../guard';
 
 test('limitEmoji keeps first only', () => {
   assert.equal(limitEmoji('헐 대박!!!🎉🎉🎉 완전 축하해!!!💖✨'), '헐 대박!!!🎉 완전 축하해!!!');
@@ -31,4 +31,10 @@ test('finalizeReply: opener + emoji + crisis line', () => {
 test('crisis line not duplicated when model already gave the hotline', () => {
   const r = finalizeReply('죽고 싶어', '109에 전화해 보는 건 어때? 나 여기 있어.', 'ko');
   assert.equal(r.match(/109/g)!.length, 1);
+});
+
+test('fixTextingWords: no voice talk in a text chat', () => {
+  assert.equal(fixTextingWords('괜찮다고 말해도 목소리가 좀 힘들어 보여.', 'ko'), '괜찮다고 말해도 말투가 좀 힘들어 보여.');
+  assert.equal(fixTextingWords('목소리(글)에는 힘이 없어', 'ko'), '말투에는 힘이 없어');
+  assert.equal(fixTextingWords('I can hear it in your voice', 'en'), 'I can hear it in your words');
 });
