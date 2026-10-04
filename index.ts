@@ -1,3 +1,4 @@
+import './src/memory/background'; // 백그라운드 기억 정리 작업 정의 (가장 먼저)
 import { registerRootComponent } from 'expo';
 
 import App from './App';

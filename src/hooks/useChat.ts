@@ -1,4 +1,5 @@
-// 대화 상태와 흐름: 저장·복원, 선톡(시간대·일정 안부), 답장 생성(엔진 → 후처리 → 타이핑 호흡).
+// 대화 상태와 흐름: 저장·복원, 선톡(일정 안부·열린 고리 안부·시간대), 답장 생성(기억 꺼내기 → 엔진 → 후처리 → 타이핑 호흡),
+// 대화가 멈추면 기억 돌아보기(memory/reflect).
 // 답장 중에 새 메시지가 오면 끝난 뒤 최신 대화 기준으로 한 번 더 답한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -14,8 +15,11 @@ import { planPacing, remainingThink } from '../pacing';
 import { firstTalk, type MbtiType } from '../persona';
 import { clearFollowups, dueFollowups, followupNote, followupTemplate, markDelivered, nextFollowAt, registerFromMessage } from '../proactive';
 import { loadMsgs, saveMsgs } from '../storage';
+import { clearMemory, loadMemory, markAsked, reflectPending } from '../memory/store';
+import { memoryNote, recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
+const IDLE_REFLECT_MS = 90_000; // 대화가 이만큼 멈추면 기억 돌아보기
 const uid = () => Math.random().toString(36).slice(2);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -95,6 +99,21 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
     return true;
   }, [sendBursts]);
 
+  // 열린 고리 안부: 전에 말한 결말 안 난 일(싸움·결과 대기·아픔 등)을 먼저 물어봄. 모델이 있을 때만
+  const askOpenThread = useCallback(async (): Promise<boolean> => {
+    const { engine: eng, lang: l, type: ty } = opts.current;
+    if (eng === mockEngine) return false;
+    const th = threadToAsk(await loadMemory(), Date.now());
+    if (!th) return false;
+    await markAsked(th.id);
+    setTyping(true);
+    const raw = await eng.reply(msgsRef.current, l, ty, threadNote(th, l)).catch(() => '');
+    setTyping(false);
+    if (!raw) return false;
+    await sendBursts(finalizeReply('', raw, l));
+    return true;
+  }, [sendBursts]);
+
   // 답하지 않은 사용자 메시지가 남아 있으면 계속 답한다 (답장 중 새로 온 메시지 포함).
   const respond = useCallback(async () => {
     if (busy.current) return; // 진행 중인 루프가 끝날 때 새 메시지를 확인함
@@ -109,8 +128,9 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
         const history = msgsRef.current;
         answered.current = lastUserId(history);
         const t0 = Date.now();
+        const memory = memoryNote(recallMemories(await loadMemory(), userText, t0), l);
         // 지각 → 판단 → 실행 (src/agent)
-        const text = await runTurn(eng, history, userText, l, ty)
+        const text = await runTurn(eng, history, userText, l, ty, new Date(), true, memory)
           .then((r) => r.text)
           .catch(async (e) => {
             stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
@@ -137,18 +157,35 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
       if (last && Date.now() - last.ts <= SILENCE_MS) return;
       busy.current = true;
       await wait(700);
-      await sendBursts(firstTalk[timeSlot()][opts.current.lang].join('\n'));
+      if (!(await askOpenThread())) await sendBursts(firstTalk[timeSlot()][opts.current.lang].join('\n'));
       busy.current = false;
       respond(); // 선톡 중 보낸 메시지가 있으면 답장
     });
-  }, [ready, sendBursts, respond, commit, deliverDue]);
+  }, [ready, sendBursts, respond, commit, deliverDue, askOpenThread]);
 
-  // 앱으로 돌아올 때(알림 탭 포함) 밀린 안부 확인
+  // 기억 돌아보기 (답장 중이면 건너뜀, 돌아보기 중 답장이 오면 llm.ts가 중단시킴)
+  const reflect = useCallback(() => {
+    const { engine: eng, lang: l, type: ty, name: n } = opts.current;
+    if (busy.current || !eng.structured) return;
+    reflectPending(eng, msgsRef.current, l, ty, n).catch(() => {});
+  }, []);
+
+  // 앱으로 돌아올 때(알림 탭 포함) 밀린 안부 확인, 앱을 떠날 때 기억 돌아보기 시도
   useEffect(() => {
     if (!ready) return;
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && deliverDue());
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') deliverDue();
+      else if (s === 'background') reflect();
+    });
     return () => sub.remove();
-  }, [ready, deliverDue]);
+  }, [ready, deliverDue, reflect]);
+
+  // 대화가 멈추면 (앱 켜둔 채) 기억 돌아보기
+  useEffect(() => {
+    if (!ready || typing) return;
+    const timer = setTimeout(reflect, IDLE_REFLECT_MS);
+    return () => clearTimeout(timer);
+  }, [ready, msgs, typing, reflect]);
 
   // 앱을 켜둔 채 안부 시각이 되면 바로 도착 (알림 없이)
   const [timerTick, setTimerTick] = useState(0);
@@ -179,6 +216,7 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
   const clear = () => {
     commit([]);
     clearFollowups();
+    clearMemory(); // 대화를 지우면 기억도 함께 삭제
   };
 
   return { msgs, typing, send, clear };

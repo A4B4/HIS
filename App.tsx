@@ -11,6 +11,7 @@ import { createLlamaEngine, llmSupported } from './src/llm';
 import { modelStatus, type ModelStatus } from './src/model';
 import { useSettings } from './src/hooks/useSettings';
 import { useChat } from './src/hooks/useChat';
+import { registerReflectTask } from './src/memory/background';
 import { Bubble } from './src/components/Bubble';
 import { Typing } from './src/components/Typing';
 import { DateDivider } from './src/components/DateDivider';
@@ -22,9 +23,14 @@ export default function App() {
   const { settings, loaded, update, lang, name } = useSettings();
   const [showSettings, setShowSettings] = useState(false);
   const [model, setModel] = useState<ModelStatus>('missing');
+  const [modelChecked, setModelChecked] = useState(!llmSupported());
 
   useEffect(() => {
-    if (llmSupported()) modelStatus().then(setModel).catch(() => {});
+    if (llmSupported())
+      modelStatus()
+        .then(setModel)
+        .catch(() => {})
+        .finally(() => setModelChecked(true));
   }, []);
 
   // 모델 준비 시 온디바이스 엔진, 아니면 목업(웹 프리뷰·모델 미설치)
@@ -37,7 +43,14 @@ export default function App() {
     [model],
   );
 
-  const { msgs, typing, send, clear } = useChat({ ready: loaded, engine, lang, type: settings.type, name });
+  // 모델 준비되면: 예열(첫 답장 지연 단축) + 유휴 시간 기억 정리 작업 등록
+  useEffect(() => {
+    if (!loaded || !engine.warm) return;
+    engine.warm(lang, settings.type).catch(() => {});
+    registerReflectTask();
+  }, [loaded, engine, lang, settings.type]);
+
+  const { msgs, typing, send, clear } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name });
   const listRef = useRef<FlatList<Msg>>(null);
 
   return (

@@ -14,6 +14,7 @@ export const MODEL = {
 const RESUME_KEY = 'fbf.model.resume.v1';
 const dir = () => `${FileSystem.documentDirectory}models/`;
 export const modelPath = () => `${dir()}${MODEL.file}`;
+export const sessionPath = () => `${dir()}prompt.session`; // 고정 프롬프트 KV 캐시 (llm.ts)
 
 export type ModelStatus = 'missing' | 'partial' | 'ready';
 
@@ -68,6 +69,7 @@ export async function importModelFromDevice(): Promise<boolean> {
   if (!a.name.toLowerCase().endsWith('.gguf')) return false;
   await ensureDir();
   await FileSystem.deleteAsync(modelPath(), { idempotent: true });
+  await FileSystem.deleteAsync(sessionPath(), { idempotent: true }); // 다른 모델의 KV 캐시 무효
   await FileSystem.copyAsync({ from: a.uri, to: modelPath() });
   return (await modelStatus()) === 'ready';
 }
@@ -76,4 +78,5 @@ export async function deleteModel() {
   await pauseDownload();
   await AsyncStorage.removeItem(RESUME_KEY);
   await FileSystem.deleteAsync(modelPath(), { idempotent: true });
+  await FileSystem.deleteAsync(sessionPath(), { idempotent: true });
 }

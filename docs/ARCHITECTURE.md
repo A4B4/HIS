@@ -27,8 +27,8 @@ flowchart TD
     end
     L2 --> L3
     subgraph L3[3단계 실행 · agent/ExecutionBottleneck]
-      M1[recall 기억 · 현재: 최근 대화<br/>확장 예정: 장기 기억·감정 이력]
-      M2[messages.buildMessages<br/>system 고정 핵심 + few-shot + 최근 12개<br/>+ 마지막 턴에 판단 블록: 태세 + 지침]
+      M1[memory/logic.recallMemories<br/>장기 기억 중 관련 3개 · 주제어·글자 겹침 · 위기 땐 제외]
+      M2[messages.buildMessages<br/>system 고정 핵심 + few-shot + 최근 12개<br/>+ 마지막 턴에 판단 블록: 태세 + 지침 + 기억]
       M3[engine.reply<br/>llama.rn Gemma-4-E4B / 웹은 목업]
       M4[guard.finalizeReply<br/>감탄사 첫마디 제거 · 이모지 1개 · 위기 시 상담 번호]
       M1 --> M2 --> M3 --> M4
@@ -69,9 +69,24 @@ flowchart LR
 |---|---|
 | 화면 | `App.tsx`, `src/components/*`, `src/hooks/useChat.ts`, `src/hooks/useSettings.ts` |
 | 에이전트 | `src/agent/NeedJudge.ts`(LLM 욕구 판단), `MomentumSensor.ts`(규칙 지각), `CognitiveRegulator.ts`, `ExecutionBottleneck.ts` |
+| 기억 | `src/memory/logic.ts`(합치기·꺼내기·열린 고리), `reflect.ts`(추출 프롬프트·파싱), `store.ts`(저장·실행), `background.ts`(유휴 작업) |
 | 프롬프트 | `src/prompts.json`(base·stances·directives·types·fewshot), `src/persona.ts`, `src/messages.ts` |
 | 추론 | `src/llm.ts`(llama.rn), `src/engine.ts`(인터페이스·목업), `src/model.ts`(모델 파일) |
 | 안전·리듬 | `src/guard.ts`, `src/pacing.ts`, `src/logic.ts` |
 | 관계성 | `src/schedule.ts`, `src/proactive.ts` |
 | 가져오기 | `src/chatimport.ts` (대화 파일 파서, UI 연결 예정) |
 | 저장 | `src/storage.ts` (암호화 예정) |
+
+## 기억 (P1, 전부 기기 안)
+```mermaid
+flowchart LR
+  C[대화 저장] --> T{대화 멈춤 90초<br/>앱 떠남<br/>백그라운드 작업 6시간+}
+  T --> R[memory/store.reflectPending<br/>밀린 대화 → LLM JSON 추출<br/>답장과 같은 프롬프트 앞부분 · 답장 오면 중단]
+  R --> S[(fbf.memory.v1<br/>person·like·dislike·fact·thread·relationship)]
+  S --> Q[답장 때 recallMemories → 판단 블록]
+  S --> O[threadToAsk → 3시간+ 만에 앱 열면<br/>열린 고리 안부 선톡]
+```
+- 학습(가중치 변경) 아님 → 기억 정리. 폰 유휴 시간: `memory/background.ts` (expo-background-task, WorkManager, 최소 6시간, OS가 시각 결정)
+- 예열: 모델 준비 시 `engine.warm` → 고정 프롬프트 계산 + KV 세션 파일(`models/prompt.session`) 저장 → 다음 실행 때 재사용
+- 생성 순서: `llm.ts run()` 컨텍스트 1개 직렬화, 답장이 오면 백그라운드 생성 `stopCompletion`
+- 대화 삭제 = 기억 삭제

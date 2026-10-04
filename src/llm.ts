@@ -1,9 +1,12 @@
-// llama.rn 기반 온디바이스 엔진. Android/iOS 개발용 빌드에서만 동작(Expo Go·웹 불가).
+// llama.rn 기반 온디바이스 엔진. Android/iOS 네이티브 빌드에서만 동작(Expo Go·웹 불가).
 // 메시지 구성: system(prompts.json 고정) → few-shot → 최근 대화 → 사용자 메시지(또는 상황 안내).
+// 컨텍스트는 1개 → 모든 생성은 순서대로(run). 백그라운드 작업(기억 돌아보기·예열)은 답장이 오면 중단하고 양보한다.
 import { Platform } from 'react-native';
 import type { Engine } from './engine';
-import { buildMessages } from './messages';
-import { modelPath } from './model';
+import type { Lang } from './i18n';
+import { buildMessages, type ChatMsg } from './messages';
+import { modelPath, sessionPath } from './model';
+import type { MbtiType } from './persona';
 
 type LlamaContext = import('llama.rn').LlamaContext;
 
@@ -15,6 +18,8 @@ export interface LlmStats {
   predicted?: number;
   gpu?: boolean;
   judgeMs?: number; // LLM 욕구 판단 시간
+  warmMs?: number; // 예열(고정 프롬프트 계산) 시간
+  reflectMs?: number; // 기억 돌아보기 시간
   lastNeed?: string; // 마지막 판단 (설정 화면 표시용)
   lastError?: string;
 }
@@ -63,18 +68,50 @@ export async function unloadLlm() {
   await c.release();
 }
 
+// ---------- 생성 순서 관리 ----------
+let chain: Promise<unknown> = Promise.resolve();
+let bgActive = false; // 지금 백그라운드 작업이 생성 중
+let fgWaiting = 0; // 대기 중인 답장 수
+
+function run<T>(fn: (c: LlamaContext) => Promise<T>, background = false): Promise<T> {
+  if (!background) {
+    fgWaiting++;
+    if (bgActive && ctx) ctx.stopCompletion().catch(() => {}); // 답장 우선
+  }
+  const next = chain.then(async () => {
+    if (background && fgWaiting > 0) throw new Error('preempted');
+    const c = await loadLlm();
+    bgActive = background;
+    try {
+      return await fn(c);
+    } finally {
+      bgActive = false;
+    }
+  });
+  chain = next.catch(() => {});
+  return background ? next : next.finally(() => fgWaiting--);
+}
+
+// 앱을 다시 열 때 고정 프롬프트 계산을 건너뛰도록 KV 상태를 파일로 보관
+async function warmContext(c: LlamaContext, lang: Lang, type: MbtiType, name: string) {
+  const t0 = Date.now();
+  await c.loadSession(sessionPath()).catch(() => {}); // 없거나 설정이 바뀌었으면 무시 (앞부분 불일치 → 자동 재계산)
+  await c.completion({ messages: buildMessages([], lang, type, name, '…'), n_predict: 1, stop: STOP, enable_thinking: false });
+  await c.saveSession(sessionPath()).catch(() => {});
+  stats.warmMs = Date.now() - t0;
+}
+
 export function createLlamaEngine(name: () => string): Engine {
   return {
     async reply(history, lang, type, note) {
-      const c = await loadLlm();
-      const res = await c.completion({
+      const res = await run((c) => c.completion({
         messages: buildMessages(history, lang, type, name(), note),
         n_predict: 200,
         temperature: 0.7,
         top_p: 0.9,
         stop: STOP,
         enable_thinking: false,
-      });
+      }));
       const t = res.timings;
       Object.assign(stats, {
         promptMs: Math.round(t.prompt_ms),
@@ -85,19 +122,39 @@ export function createLlamaEngine(name: () => string): Engine {
       return res.text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     },
     async judge(history, lang, type, instruction, schema) {
-      const c = await loadLlm();
       const t0 = Date.now();
-      const res = await c.completion({
+      const res = await run((c) => c.completion({
         messages: buildMessages(history, lang, type, name(), instruction),
         n_predict: 80,
         temperature: 0.2,
         stop: STOP,
         enable_thinking: false,
         response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
-      });
+      }));
       stats.judgeMs = Date.now() - t0;
       stats.lastNeed = res.text;
       return res.text;
+    },
+    async structured(messages: ChatMsg[], schema, { nPredict, background }) {
+      const t0 = Date.now();
+      const res = await run(
+        (c) =>
+          c.completion({
+            messages,
+            n_predict: nPredict,
+            temperature: 0.2,
+            stop: STOP,
+            enable_thinking: false,
+            response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
+          }),
+        background,
+      );
+      if (res.interrupted) throw new Error('preempted');
+      if (background) stats.reflectMs = Date.now() - t0;
+      return res.text;
+    },
+    async warm(lang, type) {
+      await run((c) => warmContext(c, lang, type, name()), true);
     },
   };
 }

@@ -30,6 +30,7 @@
 - `scripts/build-messages.ts` 오디션이 앱과 같은 파이프라인으로 메시지 생성
 - `src/agent/NeedJudge.ts` LLM 욕구 판단(감정 자유 서술 + 욕구 8가지: crisis·space·comfort·reassurance·attention·celebrate·playful·connect, JSON 스키마, 실패 시 규칙). 규칙 지각은 안전장치·보조·예비
 - `src/storage.ts` 대화+설정(`fbf.settings.v1`) → `src/kv.ts`(문서 폴더 JSON 파일, 웹 localStorage) (암호화 TODO)
+- `src/memory/` 장기 기억(P1): logic.ts 순수(합치기·꺼내기·열린 고리·메모 블록), reflect.ts 추출 프롬프트·파싱(답장과 prefix 공유), store.ts kv 저장 + reflectPending, background.ts expo-background-task 유휴 정리(6h+)
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -101,10 +102,21 @@
 
 - 2026-10-04: PC 빌드 2차 실패 `OutOfMemoryError: Metaspace`(18분, llama.rn 소스 빌드 + R8). `plugins/withGradleMemory.js` config plugin: org.gradle.jvmargs -Xmx4096m MaxMetaspace 1536m, kotlin.daemon 2048m/768m (prebuild --clean마다 재적용). prebuild로 반영 확인.
 
+- 2026-10-04: **P1 기억** (자비스 초기 설계, 전부 온디바이스). 사용자 제안 "폰 안 쓸 때 학습" → 가중치 학습은 폰 불가(메모리·발열·시간), 대신 유휴 시간 **기억 정리**로 구현.
+  - 돌아보기: 대화 90초 멈춤 / 앱 백그라운드 전환 / WorkManager 작업(최소 6h, 네트워크 연결 조건은 expo-background-task 고정) → 밀린 메시지(최대 40) LLM JSON 추출(최대 5개, n_predict 400) → `fbf.memory.v1` 합치기(종류+주제어 같으면 갱신, resolved면 고리 닫음, 300개 상한)
+  - 꺼내기: 주제어 포함 or 2-gram 겹침, 점수≥3, 최대 3개 → 판단 블록 뒤 `memory_label` (위기 제외)
+  - 열린 고리 안부: 3h+ 공백 후 앱 열면 일정 안부 > 고리 안부(하루+ 언급 없음, 중요도≥2, 3일 내 미질문) > 시간대 선톡
+  - llm.ts: run() 직렬화 + 답장 선점(stopCompletion), structured(), warm()(loadSession→1토큰→saveSession), stats warm/memory 표시
+  - App: modelChecked 후 useChat 시작(첫 선톡 때 엔진 확정), 대화 삭제 시 기억 삭제
+  - prompts v7.3: memory_label, thread_note, reflect_instruction(영어, {LANG}), reflect_schema
+  - 오디션: `audition/memory.py` + `memory_scenarios.json`(8) + `scripts/build-memory.ts`. 테스트 48
+  - 미검증: 기기에서 백그라운드 작업 중 llama.rn 로드(헤드리스 JS), 세션 파일 재사용 효과, 추출 품질(→ memory.py 실행 필요)
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
-3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯
+3. 암호화 저장(SQLCipher + secure-store), 감정 이력 케어(P3), 임베딩 검색(P4), 위젯
+3-0. P2: 좋아요(길게 눌러 ♡) → 개인 few-shot, 말투 맞추기(통계)
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
 3-2. 모델 다운로드 SHA-256 검증(손상·변조 시 재다운로드)
 3-3. 앱 무결성 로컬 모듈(서명 인증서 확인, soft-fail) — 첫 기기 빌드 성공 후

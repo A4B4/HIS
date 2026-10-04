@@ -21,3 +21,10 @@ python audition\check.py audition\out\gemma4e4b_v2.jsonl audition\out\qwen4b_v2.
 - 중단 후 같은 명령 → 이어서 진행
 - 오류 시 `audition\out\error.log`
 - `check.py`: 이모지 과다, 4줄 초과, AI 언급, 통제 표현, 언어 혼입, 일본어 1인칭(俺 외), 근거 없는 `寂しい`, 위기 대응 누락, 감탄사 첫마디(`bare_opener`), 예시 문장 복사(`fewshot_copy`)
+
+## 기억 오디션 (P1)
+```powershell
+python audition\memory.py --model audition\models\gemma-4-E4B-it-Q4_K_M.gguf --name gemma_mem1
+```
+- `memory_scenarios.json` 8개(ko4·en2·ja2): 대화 → 돌아보기(추출) → 이틀 뒤 메시지에 기억 반영 답장
+- 체크: extract(주제어 추출), thread(열린 고리 판단), recall(관련 기억 꺼냄). 결과 `out/<name>.jsonl`

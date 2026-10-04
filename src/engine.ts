@@ -1,15 +1,19 @@
 // 응답 엔진 인터페이스. 현재: 규칙 기반 목업(웹 프리뷰용).
-// TODO: llama.rn + 오디션 확정 모델(Q4 GGUF) 연결. Expo Go 불가 → dev build 필요.
 // 출력은 App에서 guard.finalizeReply로 후처리(이모지 제한, 위기 안내).
 import type { Lang } from './i18n';
 import type { MbtiType } from './persona';
 import type { Msg } from './logic';
+import type { ChatMsg } from './messages';
 
 export interface Engine {
   // note: 사용자 메시지가 아닌 상황 안내(예: 일정 끝난 뒤 먼저 안부). 목업은 무시함.
   reply(history: Msg[], lang: Lang, type: MbtiType, note?: string): Promise<string>;
   // 지각용 짧은 판단 (JSON 스키마 강제). 없으면 규칙 지각만 사용 (목업·웹)
   judge?(history: Msg[], lang: Lang, type: MbtiType, instruction: string, schema: object): Promise<string>;
+  // 임의 메시지 + JSON 스키마 생성 (기억 돌아보기). background=true면 답장이 오면 중단되고 양보함
+  structured?(messages: ChatMsg[], schema: object, opts: { nPredict: number; background?: boolean }): Promise<string>;
+  // 모델 로드 + 고정 프롬프트 앞부분 미리 계산 (첫 답장 지연 단축)
+  warm?(lang: Lang, type: MbtiType): Promise<void>;
 }
 
 const canned: Record<Lang, Record<'sad' | 'tired' | 'happy' | 'default', string[]>> = {

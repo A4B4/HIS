@@ -1,0 +1,106 @@
+// 장기 기억 로직 (순수 함수, 테스트 가능). 저장·실행은 store.ts.
+// 돌아보기(reflect.ts)가 대화에서 추출한 사실을 합치고, 답장 때 지금 메시지와 관련 있는 것만 꺼낸다(recall).
+// 꺼내기는 규칙 기반(주제어·글자 겹침·중요도·최근성) → 추가 모델·지연 없음. 임베딩 검색은 P4.
+import type { Lang } from '../i18n';
+import prompts from '../prompts.json';
+
+export type MemoryKind = 'person' | 'like' | 'dislike' | 'fact' | 'thread' | 'relationship';
+export const KINDS: MemoryKind[] = ['person', 'like', 'dislike', 'fact', 'thread', 'relationship'];
+
+export interface Memory {
+  id: string;
+  kind: MemoryKind;
+  key: string; // 주제어 (예: 팀장, 민지, 이직)
+  text: string; // 한 문장 (그녀의 언어)
+  weight: number; // 1~3 감정적 중요도
+  ts: number; // 처음 기록
+  seen: number; // 마지막으로 언급/갱신
+  open?: boolean; // thread: 아직 결말 안 남
+  askedAt?: number; // thread: 먼저 안부 물은 시각
+}
+
+export interface MemoryStore {
+  items: Memory[];
+  reflectedUpTo: number; // 이 시각까지의 메시지는 돌아보기 완료
+}
+
+export interface Extracted {
+  memories: { kind: MemoryKind; key: string; text: string; weight: number }[];
+  resolved: string[];
+}
+
+const MAX_ITEMS = 300;
+const DAY = 86_400_000;
+export const emptyStore = (): MemoryStore => ({ items: [], reflectedUpTo: 0 });
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// 추출 결과 합치기: 같은 종류·주제어면 갱신, 결말 난 고리는 닫음, 오래되고 가벼운 것부터 정리.
+export function mergeMemories(store: MemoryStore, ex: Extracted, now: number): MemoryStore {
+  const items = store.items.map((m) => ({ ...m }));
+  for (const n of ex.memories) {
+    const key = n.key.trim();
+    const text = n.text.trim();
+    if (!key || !text) continue;
+    const old = items.find((m) => m.kind === n.kind && norm(m.key) === norm(key));
+    if (old) {
+      Object.assign(old, { text, weight: Math.max(old.weight, n.weight), seen: now });
+      if (n.kind === 'thread') old.open = true;
+    } else {
+      items.push({ id: uid(), kind: n.kind, key, text, weight: n.weight, ts: now, seen: now, ...(n.kind === 'thread' ? { open: true } : {}) });
+    }
+  }
+  const resolved = ex.resolved.map(norm);
+  for (const m of items) if (m.kind === 'thread' && m.open && resolved.includes(norm(m.key))) m.open = false;
+  const kept = items.filter((m) => !(m.kind === 'thread' && !m.open && now - m.seen > 30 * DAY));
+  kept.sort((a, b) => b.weight - a.weight || b.seen - a.seen);
+  return { ...store, items: kept.slice(0, MAX_ITEMS) };
+}
+
+// 글자 2-gram (한·일) + 단어(영) 겹침
+function grams(s: string): Set<string> {
+  const t = s.toLowerCase();
+  const out = new Set<string>();
+  for (const w of t.match(/[a-z]{4,}/g) ?? []) out.add(w);
+  const cjk = t.replace(/[^\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, ' ');
+  for (const w of cjk.split(' ')) for (let i = 0; i + 1 < w.length; i++) out.add(w.slice(i, i + 2));
+  return out;
+}
+
+export function scoreMemory(m: Memory, text: string, now: number): number {
+  const keyHit = m.key.length >= 2 && text.toLowerCase().includes(m.key.toLowerCase()) ? 3 : 0;
+  const g = grams(text);
+  let overlap = 0;
+  for (const x of grams(m.text)) if (g.has(x)) overlap++;
+  const age = Math.min((now - m.seen) / (30 * DAY), 1);
+  return keyHit + Math.min(overlap, 3) * 0.6 + m.weight * 0.3 + (m.open ? 0.5 : 0) - age * 0.5;
+}
+
+// 지금 메시지와 관련 있는 기억 최대 k개. 주제어가 나오거나 내용이 충분히 겹칠 때만 (억지 회상 방지)
+export function recallMemories(store: MemoryStore, text: string, now: number, k = 3): Memory[] {
+  return store.items
+    .map((m) => ({ m, s: scoreMemory(m, text, now) }))
+    .filter((x) => x.s >= 3)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, k)
+    .map((x) => x.m);
+}
+
+export function memoryNote(list: Memory[], lang: Lang): string {
+  if (!list.length) return '';
+  return [prompts.memory_label[lang], ...list.map((m) => `- ${m.text}`)].join('\n');
+}
+
+// 먼저 안부 물을 열린 고리: 하루 이상 언급 없고, 3일 안에 묻지 않은, 중요한 일
+export function threadToAsk(store: MemoryStore, now: number): Memory | null {
+  const c = store.items.filter(
+    (m) => m.kind === 'thread' && m.open && m.weight >= 2 && now - m.seen > 20 * 3_600_000 && now - m.seen < 14 * DAY && (!m.askedAt || now - m.askedAt > 3 * DAY),
+  );
+  c.sort((a, b) => b.weight - a.weight || b.seen - a.seen);
+  return c[0] ?? null;
+}
+
+export function threadNote(m: Memory, lang: Lang): string {
+  return prompts.thread_note[lang].replace('{text}', m.text.replace(/"/g, "'"));
+}

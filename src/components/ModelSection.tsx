@@ -45,6 +45,8 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
     stats.promptMs != null && `prompt ${stats.promptTokens}tok ${(stats.promptMs / 1000).toFixed(1)}s`,
     stats.tokPerSec != null && `gen ${stats.tokPerSec} tok/s`,
     stats.judgeMs != null && `judge ${(stats.judgeMs / 1000).toFixed(1)}s`,
+    stats.warmMs != null && `warm ${(stats.warmMs / 1000).toFixed(1)}s`,
+    stats.reflectMs != null && `memory ${(stats.reflectMs / 1000).toFixed(1)}s`,
     stats.gpu != null && `gpu ${stats.gpu ? 'on' : 'off'}`,
   ].filter(Boolean);
 

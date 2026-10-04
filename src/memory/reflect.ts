@@ -1,0 +1,52 @@
+// 돌아보기: 대화가 멈췄을 때(앱 사용 중 유휴·백그라운드 작업) 최근 대화에서 기억할 만한 사실을 LLM이 JSON으로 추출.
+// 모델 가중치를 바꾸는 학습이 아니라 '기억 정리' → 폰에서 가능한 비용(1회 생성 ~400토큰).
+// 답장과 같은 system + few-shot 앞부분을 공유 → 프롬프트 캐시가 깨지지 않음.
+import type { ChatMsg } from '../messages';
+import type { Lang } from '../i18n';
+import type { Msg } from '../logic';
+import { fewShot, systemPrompt, type MbtiType } from '../persona';
+import prompts from '../prompts.json';
+import { KINDS, type Extracted, type MemoryStore } from './logic';
+
+const LANG_NAME: Record<Lang, string> = { ko: 'Korean', en: 'English', ja: 'Japanese' };
+const MAX_LINES = 40; // 한 번에 돌아볼 최대 메시지
+
+export function pendingMsgs(msgs: Msg[], store: MemoryStore): Msg[] {
+  const p = msgs.filter((m) => m.ts > store.reflectedUpTo);
+  return p.some((m) => m.sender === 'me') ? p.slice(-MAX_LINES) : [];
+}
+
+export function buildReflectMessages(pending: Msg[], store: MemoryStore, lang: Lang, type: MbtiType, name: string): ChatMsg[] {
+  const known = store.items.filter((m) => !(m.kind === 'thread' && !m.open)).slice(0, 40).map((m) => `${m.kind}:${m.key}`);
+  const open = store.items.filter((m) => m.kind === 'thread' && m.open).map((m) => `${m.key} — ${m.text}`);
+  const chat = pending.map((m) => `${m.sender === 'me' ? 'She' : 'Me'}: ${m.text.replace(/\n/g, ' ')}`);
+  const task = [
+    prompts.reflect_instruction.replace(/\{LANG\}/g, LANG_NAME[lang]),
+    `KNOWN: ${known.join(', ') || '(none)'}`,
+    `OPEN THREADS:\n${open.join('\n') || '(none)'}`,
+    `CHAT:\n${chat.join('\n')}`,
+  ].join('\n\n');
+  const shots = fewShot[lang].flatMap(([u, a]) => [
+    { role: 'user' as const, content: u },
+    { role: 'assistant' as const, content: a },
+  ]);
+  return [{ role: 'system', content: systemPrompt(lang, type, name) }, ...shots, { role: 'user', content: task }];
+}
+
+export function parseReflection(raw: string): Extracted | null {
+  try {
+    const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+    if (!Array.isArray(j.memories) || !Array.isArray(j.resolved)) return null;
+    const memories = j.memories
+      .filter((m: Record<string, unknown>) => KINDS.includes(m?.kind as never) && typeof m.key === 'string' && typeof m.text === 'string')
+      .map((m: Record<string, unknown>) => ({
+        kind: m.kind,
+        key: String(m.key).slice(0, 20),
+        text: String(m.text).slice(0, 80),
+        weight: Math.min(3, Math.max(1, Math.round(Number(m.weight) || 1))),
+      }));
+    return { memories, resolved: j.resolved.filter((r: unknown) => typeof r === 'string') };
+  } catch {
+    return null;
+  }
+}
