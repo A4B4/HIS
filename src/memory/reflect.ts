@@ -4,7 +4,7 @@
 import type { ChatMsg } from '../messages';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
-import { fewShot, systemPrompt, type MbtiType } from '../persona';
+import { shotsFor, systemPrompt, type MbtiType } from '../persona';
 import prompts from '../prompts.json';
 import { KINDS, type Extracted, type MemoryStore } from './logic';
 
@@ -26,7 +26,7 @@ export function buildReflectMessages(pending: Msg[], store: MemoryStore, lang: L
     `OPEN THREADS:\n${open.join('\n') || '(none)'}`,
     `CHAT:\n${chat.join('\n')}`,
   ].join('\n\n');
-  const shots = fewShot[lang].flatMap(([u, a]) => [
+  const shots = shotsFor(lang).flatMap(([u, a]) => [
     { role: 'user' as const, content: u },
     { role: 'assistant' as const, content: a },
   ]);

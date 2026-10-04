@@ -4,7 +4,7 @@ import { colors } from '../theme';
 import { t, type Lang } from '../i18n';
 import { MBTI_TYPES, types } from '../persona';
 import type { Settings } from '../storage';
-import { BackIcon, LockIcon } from '../icons';
+import { BackIcon, HeartIcon, LockIcon } from '../icons';
 import { ModelSection } from './ModelSection';
 import { llmSupported } from '../llm';
 import type { ModelStatus } from '../model';
@@ -88,6 +88,10 @@ export function SettingsScreen({ settings, lang, defaultName, onChange, onClearC
         <View style={styles.notice}>
           <LockIcon size={14} />
           <Text style={styles.noticeT}>{t(lang, 'onDevice')}</Text>
+        </View>
+        <View style={styles.notice}>
+          <HeartIcon size={14} color={colors.sub} />
+          <Text style={styles.noticeT}>{t(lang, 'likeHint')}</Text>
         </View>
         {confirm ? (
           <View style={styles.confirm}>

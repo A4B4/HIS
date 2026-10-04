@@ -50,7 +50,7 @@ export default function App() {
     registerReflectTask();
   }, [loaded, engine, lang, settings.type]);
 
-  const { msgs, typing, send, clear } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name });
+  const { msgs, typing, send, clear, toggleLike } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name });
   const listRef = useRef<FlatList<Msg>>(null);
 
   return (
@@ -68,7 +68,7 @@ export default function App() {
             renderItem={({ item, index }) => (
               <>
                 {needsDateDivider(msgs, index) && <DateDivider label={fmtDate(lang, item.ts)} />}
-                <Bubble msg={item} lang={lang} first={isFirstInGroup(msgs, index)} showTime={showTime(msgs, index)} />
+                <Bubble msg={item} lang={lang} first={isFirstInGroup(msgs, index)} showTime={showTime(msgs, index)} onLongPress={toggleLike} />
               </>
             )}
             ListFooterComponent={typing ? <Typing /> : null}

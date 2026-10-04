@@ -31,6 +31,7 @@
 - `src/agent/NeedJudge.ts` LLM 욕구 판단(감정 자유 서술 + 욕구 8가지: crisis·space·comfort·reassurance·attention·celebrate·playful·connect, JSON 스키마, 실패 시 규칙). 규칙 지각은 안전장치·보조·예비
 - `src/storage.ts` 대화+설정(`fbf.settings.v1`) → `src/kv.ts`(문서 폴더 JSON 파일, 웹 localStorage) (암호화 TODO)
 - `src/memory/` 장기 기억(P1): logic.ts 순수(합치기·꺼내기·열린 고리·메모 블록), reflect.ts 추출 프롬프트·파싱(답장과 prefix 공유), store.ts kv 저장 + reflectPending, background.ts expo-background-task 유휴 정리(6h+)
+- `src/style.ts` 말투 맞추기(그녀 최근 40개 통계: 길이·ㅋㅋ·ㅠㅠ·이모지 → 특징 한 줄) · `src/favorites.ts` ♡ 답장 → 개인 예시 [그녀 묶음, 남친 묶음], `persona.shotsFor()` = 공통 few-shot + 개인 최근 2개
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -112,11 +113,16 @@
   - 오디션: `audition/memory.py` + `memory_scenarios.json`(8) + `scripts/build-memory.ts`. 테스트 48
   - 미검증: 기기에서 백그라운드 작업 중 llama.rn 로드(헤드리스 JS), 세션 파일 재사용 효과, 추출 품질(→ memory.py 실행 필요)
 
+- 2026-10-05: **P2 개인화** (온디바이스, 비용 0).
+  - ♡: 남친 말풍선 길게 누르기(350ms) → `liked` 토글 + 하트 표시, `fbf.favorites.v1`(최대 20) → 공통 few-shot 뒤에 개인 예시 최근 2개(언어별). 답장·판단·돌아보기·예열 모두 shotsFor 사용 → 캐시 앞부분 동일, ♡ 바뀔 때만 재계산. 설정에 안내 문구(likeHint)
+  - 말투: styleNote(8개 이상일 때) → 판단 블록 뒤 맥락(context = 기억 + 말투, 위기 제외)
+  - prompts v7.4 `style`. 대화 삭제 = 기억·♡ 삭제. 테스트 51. 웹에서 길게 누르기·저장 확인
+  - 미검증: ♡ 예시가 답장 품질에 주는 효과(기기·오디션), 개인 예시 복사 위험
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), 감정 이력 케어(P3), 임베딩 검색(P4), 위젯
-3-0. P2: 좋아요(길게 눌러 ♡) → 개인 few-shot, 말투 맞추기(통계)
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
 3-2. 모델 다운로드 SHA-256 검증(손상·변조 시 재다운로드)
 3-3. 앱 무결성 로컬 모듈(서명 인증서 확인, soft-fail) — 첫 기기 빌드 성공 후

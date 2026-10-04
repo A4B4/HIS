@@ -1,7 +1,7 @@
 // LLM 입력 메시지 구성 (순수 함수, 테스트 가능).
 import type { Lang } from './i18n';
 import type { Msg } from './logic';
-import { fewShot, systemPrompt, type MbtiType } from './persona';
+import { shotsFor, systemPrompt, type MbtiType } from './persona';
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -23,7 +23,7 @@ export function buildMessages(history: Msg[], lang: Lang, type: MbtiType, name: 
     if (last?.role === 'user') last.content += `\n\n${note}`;
     else turns.push({ role: 'user', content: note });
   }
-  const shots = fewShot[lang].flatMap(([u, a]) => [
+  const shots = shotsFor(lang).flatMap(([u, a]) => [
     { role: 'user' as const, content: u },
     { role: 'assistant' as const, content: a },
   ]);

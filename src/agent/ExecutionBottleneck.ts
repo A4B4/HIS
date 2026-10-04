@@ -24,13 +24,13 @@ export async function runTurn(
   type: MbtiType,
   now: Date = new Date(),
   aiSense = true, // LLM 욕구 판단 사용 (엔진이 지원할 때)
-  memory = '', // 장기 기억 블록 (memory/store.recallMemories → memoryNote). 위기 때는 쓰지 않음
+  context = '', // 판단 블록 뒤 맥락: 장기 기억(memoryNote) + 말투(styleNote). 위기 때는 쓰지 않음
 ): Promise<Turn> {
   const rules = sense(userText, now);
   // 규칙이 확실하면 LLM 판단을 건너뜀 (지연 절약)
   const momentum = aiSense && needsJudge(rules) ? mergeJudgement(rules, await judgeNeed(engine, history, lang, type)) : rules;
   const strategy = regulate(momentum, lang);
-  const note = [strategy.note, strategy.stance === 'crisis' ? '' : memory].filter(Boolean).join('\n');
+  const note = [strategy.note, strategy.stance === 'crisis' ? '' : context].filter(Boolean).join('\n');
   const raw = await engine.reply(history, lang, type, note || undefined);
   return { text: finalizeReply(userText, raw, lang), momentum, strategy };
 }

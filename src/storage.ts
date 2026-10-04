@@ -3,6 +3,7 @@ import * as AsyncStorage from './kv';
 import type { Msg } from './logic';
 import { DEFAULT_TYPE, type MbtiType } from './persona';
 import type { Lang } from './i18n';
+import type { Favorite } from './favorites';
 
 const KEY = 'fbf.chat.v1';
 
@@ -18,6 +19,22 @@ export async function loadMsgs(): Promise<Msg[]> {
 export async function saveMsgs(list: Msg[]): Promise<void> {
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(list.slice(-500)));
+  } catch {}
+}
+
+// ♡ 표시한 답장 (개인 예시 대화)
+const FKEY = 'fbf.favorites.v1';
+export async function loadFavorites(): Promise<Favorite[]> {
+  try {
+    const raw = await AsyncStorage.getItem(FKEY);
+    return raw ? (JSON.parse(raw) as Favorite[]) : [];
+  } catch {
+    return [];
+  }
+}
+export async function saveFavorites(list: Favorite[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(FKEY, JSON.stringify(list));
   } catch {}
 }
 
