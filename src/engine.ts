@@ -1,5 +1,6 @@
 // 응답 엔진 인터페이스. 현재: 규칙 기반 목업(웹 프리뷰용).
-// TODO: llama.rn + Qwen3.5-4B Q4 GGUF 연결 (오디션 결과 확정 후). Expo Go 불가 → dev build 필요.
+// TODO: llama.rn + 오디션 확정 모델(Q4 GGUF) 연결. Expo Go 불가 → dev build 필요.
+// 출력은 App에서 guard.finalizeReply로 후처리(이모지 제한, 위기 안내).
 import type { Lang } from './i18n';
 import type { MbtiType } from './persona';
 import type { Msg } from './logic';
