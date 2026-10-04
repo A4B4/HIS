@@ -19,7 +19,13 @@ import { ChatHeader } from './src/components/ChatHeader';
 import { InputBar } from './src/components/InputBar';
 import { SettingsScreen } from './src/components/SettingsScreen';
 
+// 백업 복원 시 key를 바꿔 화면 전체를 저장소에서 다시 불러옴
 export default function App() {
+  const [epoch, setEpoch] = useState(0);
+  return <Main key={epoch} onRestored={() => setEpoch((n) => n + 1)} />;
+}
+
+function Main({ onRestored }: { onRestored: () => void }) {
   const { settings, loaded, update, lang, name } = useSettings();
   const [showSettings, setShowSettings] = useState(false);
   const [model, setModel] = useState<ModelStatus>('missing');
@@ -86,6 +92,7 @@ export default function App() {
                 onClearChat={clear}
                 onClose={() => setShowSettings(false)}
                 onModelChanged={setModel}
+                onRestored={onRestored}
               />
             </SafeAreaView>
           </View>

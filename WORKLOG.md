@@ -33,6 +33,7 @@
 - `src/memory/` 장기 기억(P1): logic.ts 순수(합치기·꺼내기·열린 고리·메모 블록), reflect.ts 추출 프롬프트·파싱(답장과 prefix 공유), store.ts kv 저장 + reflectPending, background.ts expo-background-task 유휴 정리(6h+)
 - `src/style.ts` 말투 맞추기(그녀 최근 40개 통계: 길이·ㅋㅋ·ㅠㅠ·이모지 → 특징 한 줄) · `src/favorites.ts` ♡ 답장 → 개인 예시 [그녀 묶음, 남친 묶음], `persona.shotsFor()` = 공통 few-shot + 개인 최근 2개
 - `src/mood.ts` 감정 흐름(하루 단위 total/heavy/crisis, 60일) → 패턴(최근 위기·3일 연속 힘듦·밝아짐·요일) 한 줄 + 먼저 안부 판단 · `src/relationship.ts` 기념일(한국식 1일째, 100/200/300/500/1000일 + N주년)
+- `src/backup.ts` 암호화 백업 파일(.his: scrypt N=2^14 비밀번호 키 → AES-256-GCM, 알려진 키만 복원) · `src/backupIO.ts` 공유 시트(expo-sharing)로 Drive 등에 저장 / DocumentPicker로 복원 · `src/components/BackupSection.tsx`
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -128,10 +129,13 @@
 
 - 2026-10-05: **저장 암호화 + 사생활 강화**. kv 모든 값 `enc1:`+base64(nonce|GCM) — 대화·기억·♡·감정·일정·설정. 키 32바이트 expo-crypto 난수 → secure-store. 옛 평문은 읽고 다음 저장 때 암호화. 복호 실패 시 원본 `.bad` 보관 후 실패(덮어쓰기 손실 방지). `android.allowBackup=false`(구글 드라이브 백업 유출 차단), 불필요 권한 차단(SYSTEM_ALERT_WINDOW, READ/WRITE_EXTERNAL_STORAGE). 테스트 56. 미검증: Hermes에서 noble 속도(대화 500개 저장 시)
 
+- 2026-10-05: **암호화 백업 A안** (사용자 결정: 실시간 동기화 X, 비밀번호 백업 파일 → 공유 시트에서 Drive 저장). 앱에 계정·네트워크 코드 0. 대상: 대화·설정·기억·♡·감정·관계 (일정 안부·모델 제외). 비밀번호 8자+, 잊으면 복원 불가 안내. 복원 = 덮어쓰기 후 App key 교체로 전체 재로드. scrypt PC 1초 → scryptAsync(asyncTick)로 UI 안 멈춤, 악성 파일 N 상한 2^18. 저장 암호화 500개 10ms(PC). 테스트 57. 미검증: 폰 scrypt 시간, Drive 앱 공유 동작
+- 다음 후보(B): Drive appDataFolder 자동 백업 — 수요 확인 후
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
-3. 임베딩 검색(P4), 암호화 백업 내보내기/가져오기, 위젯
+3. 임베딩 검색(P4), 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
 3-2. 모델 다운로드 SHA-256 검증(손상·변조 시 재다운로드)
 3-3. 앱 무결성 로컬 모듈(서명 인증서 확인, soft-fail) — 첫 기기 빌드 성공 후
