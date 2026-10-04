@@ -42,8 +42,10 @@
 
 - 2026-10-04: 오디션 2차(v2) 완료. **모델 Gemma-4-E4B 확정**, Qwen3.5-4B 탈락(규칙 누출·한국어 오류·위기 오독). `src/guard.ts` 후처리(이모지 1개 제한, 위기 신호 감지 시 상담 안내 고정 문구) → Gemma 규칙 통과 39/96 → 92/96. 상세 `audition/RESULTS.md`.
 
+- 2026-10-04: PR #3 merge. 프롬프트 v3: 감탄사 첫마디 금지(어떡해/헐/아이고, Oh no/Aww, えっ/マジで), 질투 유도 시 귀여운 질투+애정, few-shot 3쌍×3언어(`prompts.json` fewshot, run.py가 system 뒤에 삽입, persona.ts `fewShot` export). run.py `--ids`/`--langs`, check.py `bare_opener`/`fewshot_copy`. 주의: few-shot 2번(부장님)이 시나리오 s03(팀장)과 비슷 → s03 점수 다소 유리.
+
 ## TODO
-1. 프롬프트 v3(선택): 질투 유도 few-shot, 첫마디 다양화 → Gemma만 재실행
+1. v3 회귀 테스트(Gemma, 18건): `--ids s03,s05,s07,s08,s12,s14,s16 --langs ko` + `--ids s07 --langs en,ja`
 1-1. 휴대폰 실측(Gemma-4-E4B Q4_K_M 속도·메모리)
 2. llama.rn + Gemma-4-E4B 연동(dev build), 모델 다운로드 화면
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리, LoRA 개인화, 위젯

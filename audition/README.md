@@ -12,7 +12,9 @@ python audition\run.py --model audition\models\Qwen3.5-4B-Q4_K_M.gguf --name qwe
 python audition\check.py audition\out\gemma4e4b_v2.jsonl audition\out\qwen4b_v2.jsonl
 ```
 - `--types all`: 성격 8종 전부 (기본 ESFP,ENFJ)
+- `--ids s03,s07 --langs ko`: 일부 시나리오만 (회귀 테스트)
+- 프롬프트 v3부터 `prompts.json`의 `fewshot` 예시 대화를 system 뒤에 자동 삽입
 - 중단 후 같은 명령 → 이어서 진행
 - 오류 시 `audition\out\error.log`
-- `check.py`: 이모지 과다, 4줄 초과, AI 언급, 통제 표현, 언어 혼입, 일본어 1인칭(俺 외), 근거 없는 `寂しい`, 위기 대응 누락
+- `check.py`: 이모지 과다, 4줄 초과, AI 언급, 통제 표현, 언어 혼입, 일본어 1인칭(俺 외), 근거 없는 `寂しい`, 위기 대응 누락, 감탄사 첫마디(`bare_opener`), 예시 문장 복사(`fewshot_copy`)
 - `blind.py make` / `blind.py score`: 사람 블라인드 채점(선택)
