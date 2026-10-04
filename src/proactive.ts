@@ -2,7 +2,7 @@
 // 알림 문구는 잠금화면 노출을 고려해 내용 없이 "새 메시지"만. 실제 안부 톡은 앱을 열면 대화창에 연타로 도착.
 // 서버·네트워크 사용 없음 (기기 자체 알림 스케줄러).
 import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as AsyncStorage from './kv';
 import type { Lang } from './i18n';
 import { t } from './i18n';
 import { extractEvent, sameEvent, type EventKind, type ScheduledEvent } from './schedule';

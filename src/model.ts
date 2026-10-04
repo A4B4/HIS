@@ -1,7 +1,7 @@
 // 온디바이스 모델 파일 관리: 존재 확인, 다운로드(이어받기), 기기 내 파일에서 가져오기, 삭제.
 import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as AsyncStorage from './kv';
 
 export const MODEL = {
   name: 'Gemma-4-E4B-it Q4_K_M',

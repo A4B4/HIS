@@ -1,6 +1,4 @@
 // 화면 문구 다국어(한·영·일). 시스템 언어 자동 감지.
-import { getLocales } from 'expo-localization';
-
 export type Lang = 'ko' | 'en' | 'ja';
 
 const dict = {
@@ -90,7 +88,7 @@ const dict = {
 export type Key = keyof typeof dict.ko;
 
 export function detectLang(): Lang {
-  const code = getLocales()[0]?.languageCode ?? 'en';
+  const code = Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2); // expo-localization 대신 Hermes Intl
   return code === 'ko' || code === 'ja' ? code : 'en';
 }
 

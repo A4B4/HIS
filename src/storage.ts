@@ -1,5 +1,5 @@
-// 로컬 저장(대화·설정). TODO: expo-secure-store 키 + AES 암호화(op-sqlite/SQLCipher)로 교체.
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// 로컬 저장(대화·설정, kv.ts JSON 파일). TODO: expo-secure-store 키 + AES 암호화(op-sqlite/SQLCipher)로 교체.
+import * as AsyncStorage from './kv';
 import type { Msg } from './logic';
 import { DEFAULT_TYPE, type MbtiType } from './persona';
 import type { Lang } from './i18n';

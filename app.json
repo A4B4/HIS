@@ -23,13 +23,17 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-localization",
       [
         "expo-build-properties",
         {
           "android": {
             "minSdkVersion": 26,
-            "extraProguardRules": "-keep class com.rnllama.** { *; }"
+            "extraProguardRules": "-keep class com.rnllama.** { *; }",
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ],
@@ -39,7 +43,6 @@
           "enableOpenCLAndHexagon": true
         }
       ],
-      "expo-dev-client",
       "expo-notifications"
     ]
   }
