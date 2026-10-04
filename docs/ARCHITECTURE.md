@@ -19,15 +19,16 @@ flowchart TD
     end
     L1 --> L2
     subgraph L2[2단계 판단 · agent/CognitiveRegulator]
-      D1{위기?} -- 예 --> D2[crisis 지침만<br/>자기 얘기 금지]
-      D1 -- 아니오 --> D3[의도별 지침 최대 3개<br/>prompts.json directives]
+      D1{위기?} -- 예 --> D2[태세: 위기<br/>자기 얘기 금지]
+      D1 -- 아니오 --> D0[태세 1개 선택<br/>거리두기 · 위로 · 축하 · 일상<br/>prompts.json stances]
+      D0 --> D3[상황 지침 최대 3개<br/>prompts.json directives]
       D3 --> D4{자기 얘기 허용?<br/>그녀가 물었거나 가벼운 톡}
       D4 -- 예 --> D5[+ 가상 일과 circadian]
     end
     L2 --> L3
     subgraph L3[3단계 실행 · agent/ExecutionBottleneck]
       M1[recall 기억 · 현재: 최근 대화<br/>확장 예정: 장기 기억·감정 이력]
-      M2[messages.buildMessages<br/>system 고정 핵심 + few-shot + 최근 12개<br/>+ 마지막 턴에 판단 블록]
+      M2[messages.buildMessages<br/>system 고정 핵심 + few-shot + 최근 12개<br/>+ 마지막 턴에 판단 블록: 태세 + 지침 + 일과]
       M3[engine.reply<br/>llama.rn Gemma-4-E4B / 웹은 목업]
       M4[guard.finalizeReply<br/>감탄사 첫마디 제거 · 이모지 1개 · 위기 시 상담 번호]
       M1 --> M2 --> M3 --> M4
@@ -65,7 +66,7 @@ flowchart LR
 |---|---|
 | 화면 | `App.tsx`, `src/components/*`, `src/hooks/useChat.ts`, `src/hooks/useSettings.ts` |
 | 에이전트 | `src/agent/MomentumSensor.ts`, `CognitiveRegulator.ts`, `ExecutionBottleneck.ts` |
-| 프롬프트 | `src/prompts.json`(core·directives·types·fewshot·circadian), `src/persona.ts`, `src/messages.ts`, `src/circadian.ts` |
+| 프롬프트 | `src/prompts.json`(base·stances·directives·types·fewshot·circadian), `src/persona.ts`, `src/messages.ts`, `src/circadian.ts` |
 | 추론 | `src/llm.ts`(llama.rn), `src/engine.ts`(인터페이스·목업), `src/model.ts`(모델 파일) |
 | 안전·리듬 | `src/guard.ts`, `src/pacing.ts`, `src/logic.ts` |
 | 관계성 | `src/schedule.ts`, `src/proactive.ts` |
