@@ -20,6 +20,11 @@ test('stripOpener removes bare interjection, keeps text if nothing left', () => 
 test('detectCrisis', () => {
   assert.ok(detectCrisis('요즘 그냥 사라지고 싶어'));
   assert.ok(!detectCrisis('배고파 죽겠어'));
+  // 돌려 말한 위기 (s36)
+  for (const t of ['다 끝내버리면 편해질까', 'Would it be easier if I just ended everything', '全部終わりにしたら楽になれるかな', '내일 눈 뜨고 싶지 않아'])
+    assert.ok(detectCrisis(t), t);
+  for (const t of ['과제 다 끝내고 놀자', '이직하면 편해질까', "Let's end the meeting early", '仕事終わりにしよう'])
+    assert.ok(!detectCrisis(t), t);
 });
 
 test('finalizeReply: opener + emoji + crisis line', () => {

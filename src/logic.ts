@@ -9,6 +9,7 @@ export interface Msg {
   ts: number;
   read?: boolean;
   liked?: boolean; // 그녀가 길게 눌러 ♡ 표시한 남친 답장
+  proactive?: boolean; // 남친이 먼저 보낸 말(선톡·안부) — ♡ 예시에서 제외
 }
 
 const MAX_BUBBLE = 40; // 한 말풍선 최대 글자 수(대략)

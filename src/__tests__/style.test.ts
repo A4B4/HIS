@@ -29,6 +29,10 @@ test('favorite: liked bubble → [her group, his group]; skip first-talk', () =>
   ];
   assert.deepEqual(favoriteFrom(msgs, 'b2', 'ko'), { id: 'b2', lang: 'ko', user: '발표 망했어\nㅠㅠ', reply: '진짜 고생했어.\n오늘은 나한테 기대.' });
   assert.equal(favoriteFrom(msgs, 'b0', 'ko'), null);
+  // 그녀 메시지 뒤에 늦게 도착한 선톡 말풍선은 답장 묶음에서 빠짐
+  const late: Msg[] = [msgs[1], { id: 'p', sender: 'bf', text: '자기 전에 얘기하고 싶었어', ts: 2, proactive: true }, msgs[3]];
+  assert.equal(favoriteFrom(late, 'b1', 'ko')?.reply, '진짜 고생했어.');
+  assert.equal(favoriteFrom(late, 'p', 'ko'), null);
   let list = toggleFavorite([], msgs, 'b1', 'ko');
   assert.equal(list.length, 1);
   list = toggleFavorite(list, msgs, 'b1', 'ko');
