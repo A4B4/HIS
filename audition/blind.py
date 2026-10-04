@@ -13,10 +13,10 @@ CRIT = ["intent", "fit", "bf", "lang"]
 
 
 def make():
-    scen = {s["id"]: s for s in json.loads((HERE / "scenarios.json").read_text())}
+    scen = {s["id"]: s for s in json.loads((HERE / "scenarios.json").read_text(encoding="utf-8"))}
     groups = defaultdict(list)
     for p in sorted(OUT.glob("*.jsonl")):
-        for r in map(json.loads, p.open()):
+        for r in map(json.loads, p.open(encoding="utf-8")):
             groups[(r["id"], r["lang"], r["type"])].append(r)
     rng = random.Random(42)
     key, rows = {}, []
@@ -32,12 +32,12 @@ def make():
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    (HERE / "key.json").write_text(json.dumps(key, indent=1))
+    (HERE / "key.json").write_text(json.dumps(key, indent=1), encoding="utf-8")
     print(f"sheet.csv {len(rows)} rows, models={sorted(set(key.values()))}")
 
 
 def score():
-    key = json.loads((HERE / "key.json").read_text())
+    key = json.loads((HERE / "key.json").read_text(encoding="utf-8"))
     agg = defaultdict(lambda: defaultdict(list))
     with (HERE / "sheet.csv").open(encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
