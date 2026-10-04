@@ -17,7 +17,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.a4b4.his"
+      "package": "com.a4b4.his",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -45,7 +51,8 @@
       ],
       "expo-notifications",
       "expo-background-task",
-      "./plugins/withGradleMemory"
+      "./plugins/withGradleMemory",
+      "expo-secure-store"
     ]
   }
 }
