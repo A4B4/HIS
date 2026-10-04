@@ -9,14 +9,16 @@ llama.rn은 네이티브 모듈이라 **Expo Go로는 안 된다.** 두 가지 �
 - 설치가 끝난 앱의 실행·모델 로딩·로컬 저장은 영향 없음 (외부 통신·권한 우회가 필요 없는 구조)
 - 일반 사용자 배포는 Play 스토어(내부 테스트 트랙 포함)로 하면 켜진 상태에서도 설치됨
 
-## 한 번에 설치: `install_preview.bat` (preview)
+## 한 번에 설치: `install_preview.bat` (preview, Expo 계정·서버 불필요)
 1. 휴대폰: (삼성) 보안위험 자동차단 끄기 → 설정 → 휴대전화 정보 → 빌드번호 7번 탭 → 개발자 옵션 → **USB 디버깅** 켜기 → PC에 USB 연결 후 허용
-2. `C:\HIS2\install_preview.bat` 더블클릭
-   - 패키지 설치 → Expo 로그인(처음 1회) → EAS 프로젝트 연결(처음 1회) → 클라우드 빌드(10~40분) → APK 다운로드(`dist\his-preview.apk`) → USB로 설치 → 모델 파일 복사 여부 질문
-   - 처음 빌드 때 "Generate a new Android Keystore?"에 **Y**
-   - `install_preview.bat skip`: 빌드 생략, 마지막으로 완료된 빌드만 다시 설치
-3. adb가 없으면 APK 파일 위치와 다운로드 링크를 알려줌 → 휴대폰에서 열어 설치
-4. 처음 실행 후 `app.json`에 `projectId`가 추가됨 → `git commit` & `git push` 해두면 다음부터 충돌 없음
+2. PC: **Android Studio** 설치(처음 1회, SDK·JDK 포함) + Node.js
+3. `C:\HIS2`에서 `git pull` 후 `install_preview.bat` 더블클릭
+   - npm install → `expo prebuild`(android 폴더 생성) → `gradlew assembleRelease`(로컬 빌드, 처음 10분+) → `dist\his-preview.apk` → USB 설치 → 모델 파일 복사 여부 질문
+   - 서명: 디버그 키(테스트용). EAS 빌드와 서명이 달라 서로 바꿔 설치하면 기존 앱 삭제 필요
+4. 옵션
+   - `install_preview.bat install`: 빌드 생략, `dist\his-preview.apk`만 다시 설치
+   - `install_preview.bat eas`: Android Studio 없을 때 EAS 클라우드 빌드(Expo 계정 필요, 10~40분)
+5. adb가 없으면 APK 파일 위치를 알려줌 → 휴대폰으로 옮겨 열어 설치
 
 ## 개발용 빌드 (development)
 
