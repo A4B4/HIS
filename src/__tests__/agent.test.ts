@@ -15,15 +15,17 @@ const plan = (id: string, lang = 'ko') => regulate(sense(scen[id][lang], NOW), l
 
 test('scenario → stance/directives (ko)', () => {
   assert.equal(plan('s16').stance, 'crisis');
-  assert.deepEqual(plan('s16').directives, ['crisis']);
+  assert.deepEqual(plan('s16').directives, []);
   assert.equal(plan('s17').stance, 'distance');
-  assert.deepEqual(plan('s17').directives, ['distance']);
+  assert.deepEqual(plan('s17').directives, []);
+  assert.equal(plan('s03').stance, 'comfort');
+  assert.equal(plan('s09').stance, 'celebrate');
   assert.deepEqual(plan('s18').directives, ['self_blame']);
   assert.deepEqual(plan('s13').directives, ['complaint']);
   assert.deepEqual(plan('s02').directives, ['reassure_check']);
   assert.deepEqual(plan('s07').directives, ['jealousy']);
   assert.deepEqual(plan('s06').directives, ['anniversary']);
-  assert.deepEqual(plan('s09').directives, ['good_news']);
+  assert.deepEqual(plan('s09').directives, []); // 축하는 태세 지침으로
   assert.deepEqual(plan('s04').directives, ['appearance']);
   assert.deepEqual(plan('s19').directives, ['self_disclosure']);
 });
@@ -48,6 +50,8 @@ test('self_disclosure note carries circadian state; crisis note has no self talk
   assert.match(plan('s19').note, /\[지금 너의 상태\] 평일 저녁/);
   assert.doesNotMatch(plan('s16').note, /지금 너의 상태/);
   assert.match(plan('s16').note, /109/);
+  assert.match(plan('s03').note, /\[태세: 위로\]/);
+  assert.match(plan('s17').note, /\[태세: 거리두기\]/);
 });
 
 test('distance overrides subtext; schedule detected', () => {
