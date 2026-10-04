@@ -3,22 +3,25 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
 import { t, type Lang } from '../i18n';
-import { deleteModel, downloadModel, importModelFromDevice, MODEL, modelStatus, type ModelStatus } from '../model';
-import { stats, unloadLlm } from '../llm';
+import { deleteEmbed, deleteModel, downloadModel, embedReady, importEmbedFromDevice, importModelFromDevice, MODEL, modelStatus, type ModelStatus } from '../model';
+import { stats, unloadEmbed, unloadLlm } from '../llm';
 
 export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: ModelStatus) => void }) {
   const [status, setStatus] = useState<ModelStatus>('missing');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [embed, setEmbed] = useState(false);
 
   const refresh = useCallback(async () => {
+    setEmbed(await embedReady());
     const s = await modelStatus();
     setStatus(s);
     onChanged(s);
   }, [onChanged]);
 
   useEffect(() => {
+    embedReady().then(setEmbed);
     modelStatus().then((s) => {
       setStatus(s);
       onChanged(s);
@@ -47,6 +50,7 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
     stats.judgeMs != null && `judge ${(stats.judgeMs / 1000).toFixed(1)}s`,
     stats.warmMs != null && `warm ${(stats.warmMs / 1000).toFixed(1)}s`,
     stats.reflectMs != null && `memory ${(stats.reflectMs / 1000).toFixed(1)}s`,
+    stats.embedMs != null && `embed ${stats.embedMs}ms`,
     stats.gpu != null && `gpu ${stats.gpu ? 'on' : 'off'}`,
   ].filter(Boolean);
 
@@ -75,6 +79,20 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
           }
         />
       )}
+      <Text style={styles.sub}>{`${t(lang, 'embedModel')}: ${t(lang, embed ? 'embedOn' : 'embedOff')}`}</Text>
+      {!busy && (
+        <Btn
+          label={t(lang, embed ? 'deleteModel' : 'importFile')}
+          danger={embed}
+          onPress={() =>
+            run(async () => {
+              await unloadEmbed();
+              if (embed) await deleteEmbed();
+              else await importEmbedFromDevice();
+            })
+          }
+        />
+      )}
       {!!stats.lastError && <Text style={styles.error}>{`last error: ${stats.lastError}`}</Text>}
       {perf.length > 0 && <Text style={styles.perf}>{`${t(lang, 'perf')}: ${perf.join(' · ')}`}</Text>}
     </View>
@@ -97,4 +115,5 @@ const styles = StyleSheet.create({
   btn: { paddingVertical: 8 },
   btnT: { fontSize: 14, color: colors.accent, fontWeight: '600' },
   perf: { fontSize: 11, color: colors.sub, marginTop: 4 },
+  sub: { fontSize: 13, color: colors.sub, marginTop: 8 },
 });

@@ -7,9 +7,35 @@ import prompts from '../prompts.json';
 import * as kv from '../kv';
 import { emptyStore, mergeMemories, type MemoryStore } from './logic';
 import { buildReflectMessages, parseReflection, pendingMsgs } from './reflect';
+import { quantize, staleIds, type VecMap } from './vectors';
 
 const KEY = 'fbf.memory.v1';
 const MIN_PENDING = 2;
+const VKEY = 'fbf.memvec.v1';
+
+export async function loadVectors(): Promise<VecMap> {
+  try {
+    const raw = await kv.getItem(VKEY);
+    return raw ? (JSON.parse(raw) as VecMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+// 새로 생기거나 바뀐 기억만 임베딩 (모델 없으면 아무것도 안 함), 지워진 기억의 벡터 정리
+export async function updateVectors(engine: Engine, store: MemoryStore): Promise<void> {
+  if (!engine.embed) return;
+  const vecs = await loadVectors();
+  const ids = new Set(store.items.map((m) => m.id));
+  for (const id of Object.keys(vecs)) if (!ids.has(id)) delete vecs[id];
+  for (const id of staleIds(store.items, vecs)) {
+    const m = store.items.find((x) => x.id === id)!;
+    const v = await engine.embed(`${m.key}: ${m.text}`, 'passage');
+    if (!v) return; // 모델 없음
+    vecs[id] = { t: m.text, v: quantize(v) };
+  }
+  await kv.setItem(VKEY, JSON.stringify(vecs)).catch(() => {});
+}
 
 export async function loadMemory(): Promise<MemoryStore> {
   try {
@@ -28,6 +54,7 @@ export async function saveMemory(s: MemoryStore): Promise<void> {
 
 export async function clearMemory(): Promise<void> {
   await saveMemory(emptyStore());
+  await kv.removeItem(VKEY).catch(() => {});
 }
 
 export async function markAsked(id: string, now = Date.now()): Promise<void> {
@@ -50,7 +77,9 @@ export async function reflectPending(engine: Engine, msgs: Msg[], lang: Lang, ty
     if (!ex) return false;
     const now = Date.now();
     const latest = await loadMemory(); // 생성 중 바뀐 것(안부 표시 등) 반영
-    await saveMemory({ ...mergeMemories(latest, ex, now), reflectedUpTo: pending[pending.length - 1].ts });
+    const merged = { ...mergeMemories(latest, ex, now), reflectedUpTo: pending[pending.length - 1].ts };
+    await saveMemory(merged);
+    await updateVectors(engine, merged).catch(() => {}); // 의미 검색용 (선택)
     return true;
   } catch {
     return false;

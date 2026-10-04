@@ -28,4 +28,6 @@ python audition\check.py audition\out\gemma4e4b_v2.jsonl audition\out\qwen4b_v2.
 python audition\memory.py --model audition\models\gemma-4-E4B-it-Q4_K_M.gguf --name gemma_mem1
 ```
 - `memory_scenarios.json` 8개(ko4·en2·ja2): 대화 → 돌아보기(추출) → 이틀 뒤 메시지에 기억 반영 답장
-- 체크: extract(주제어 추출), thread(열린 고리 판단), recall(관련 기억 꺼냄). 결과 `out/<name>.jsonl`
+- 체크: extract(주제어 추출), thread(열린 고리 판단), recall(관련 기억 꺼냄). 결과 `out/<name>.jsonl` (UTF-8 — 이 파일을 올리면 됨)
+- PowerShell `*> log` 리다이렉트는 한글·일본어를 cp949로 깨뜨림 → 콘솔 출력 그대로 보거나 jsonl 사용
+- 1차(v7.3) 결과: extract 6/8 · thread 3/8 · recall 5/8 → v7.6에서 thread 지시·주제어 부분 일치 보강

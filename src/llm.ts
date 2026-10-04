@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import type { Engine } from './engine';
 import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
-import { modelPath, sessionPath } from './model';
+import { embedPath, embedReady, modelPath, sessionPath } from './model';
 import type { MbtiType } from './persona';
 
 type LlamaContext = import('llama.rn').LlamaContext;
@@ -20,6 +20,7 @@ export interface LlmStats {
   judgeMs?: number; // LLM 욕구 판단 시간
   warmMs?: number; // 예열(고정 프롬프트 계산) 시간
   reflectMs?: number; // 기억 돌아보기 시간
+  embedMs?: number; // 기억 검색 임베딩 1회 시간
   lastNeed?: string; // 마지막 판단 (설정 화면 표시용)
   lastError?: string;
 }
@@ -66,6 +67,30 @@ export async function unloadLlm() {
   const c = ctx;
   ctx = null;
   await c.release();
+}
+
+// ---------- 임베딩 (선택, 별도 소형 컨텍스트) ----------
+let embedCtx: Promise<LlamaContext | null> | null = null;
+const EMBED_PREFIX = { query: 'query: ', passage: 'passage: ' }; // e5 계열 규약 (다른 모델엔 영향 작음)
+
+async function loadEmbed(): Promise<LlamaContext | null> {
+  embedCtx ??= (async () => {
+    if (!(await embedReady())) return null;
+    const { initLlama } = await import('llama.rn');
+    return initLlama({ model: embedPath(), embedding: true, n_ctx: 512, n_batch: 512, use_mmap: true, n_gpu_layers: 0 });
+  })().catch((e) => {
+    stats.lastError = `embed: ${String(e?.message ?? e)}`;
+    return null;
+  });
+  const c = await embedCtx;
+  if (!c) embedCtx = null; // 파일을 나중에 가져오면 다시 시도
+  return c;
+}
+
+export async function unloadEmbed() {
+  const c = await embedCtx;
+  embedCtx = null;
+  await c?.release();
 }
 
 // ---------- 생성 순서 관리 ----------
@@ -152,6 +177,14 @@ export function createLlamaEngine(name: () => string): Engine {
       if (res.interrupted) throw new Error('preempted');
       if (background) stats.reflectMs = Date.now() - t0;
       return res.text;
+    },
+    async embed(text, kind) {
+      const c = await loadEmbed();
+      if (!c) return null;
+      const t0 = Date.now();
+      const r = await c.embedding(EMBED_PREFIX[kind] + text.slice(0, 400), { embd_normalize: 2 });
+      stats.embedMs = Date.now() - t0;
+      return r.embedding;
     },
     async warm(lang, type) {
       await run((c) => warmContext(c, lang, type, name()), true);
