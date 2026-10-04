@@ -29,6 +29,7 @@ const dict = {
     deleteModel: '모델 삭제',
     working: '처리 중…',
     perf: '성능',
+    newMessage: '새 메시지가 왔어요',
   },
   en: {
     placeholder: 'Message',
@@ -55,6 +56,7 @@ const dict = {
     deleteModel: 'Delete model',
     working: 'Working…',
     perf: 'Performance',
+    newMessage: 'You have a new message',
   },
   ja: {
     placeholder: 'メッセージを入力',
@@ -81,6 +83,7 @@ const dict = {
     deleteModel: 'モデルを削除',
     working: '処理中…',
     perf: 'パフォーマンス',
+    newMessage: '新しいメッセージが届きました',
   },
 } as const;
 

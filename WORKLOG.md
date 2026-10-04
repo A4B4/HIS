@@ -25,6 +25,7 @@
 - `src/__tests__/` node:test (`npm test`)
 - `src/llm.ts` llama.rn 엔진(n_ctx 4096, CPU, enable_thinking false, 성능 stats) · `src/messages.ts` LLM 메시지 구성(system→few-shot→최근 12개) · `src/model.ts` 모델 파일(다운로드 이어받기, 기기 파일 가져오기, 삭제) · `src/components/ModelSection.tsx` 설정 내 모델 관리·성능 표시
 - Android: `app.json` package com.a4b4.his, plugins llama.rn·expo-dev-client·build-properties(minSdk 26), `eas.json` development=APK. 가이드 `docs/ANDROID.md`
+- `src/schedule.ts` 일정 인지(규칙 기반 ko/en/ja: 면접·발표·시험·회의·병원 + 날짜/시각 → 시작·종료·안부 시각, 지난 일 무시, 23~8시 회피) · `src/proactive.ts` 안부 저장·로컬 알림 예약(expo-notifications, 잠금화면엔 "새 메시지"만)·안부 문구(LLM 상황 안내 note / 모델 없을 때 템플릿)
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
 - `src/icons.tsx` SVG
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
@@ -63,11 +64,15 @@
 
 - 2026-10-04: 정리·리팩토링. 삭제: LICENSE(Expo 템플릿), splash-icon.png, audition/blind.py, 미사용 i18n 키·아이콘·색상·PROMPT_VERSION. App.tsx → useChat/useSettings 훅 + ChatHeader/InputBar 분리. 버그 수정: 답장 중 보낸 메시지가 무시되던 문제(마지막으로 답한 메시지 id 추적, 묶어서 한 번 답함), "!!"가 "! !"로 갈라지던 말풍선 분할. ESLint(eslint-config-expo) 도입·0건, tsconfig noUnused*. llama.rn proguard 규칙 추가. `install_preview.bat`(ASCII·CRLF, .gitattributes) + docs/ANDROID.md 갱신. expo-doctor는 네트워크 차단 2건 외 통과.
 
+- 2026-10-04: [관계성 1.3] 일정 인지 선톡 구현. 메시지 전송 시 일정 인지 → 안부 예약(알림) → 앱 진입/복귀/앱 켜둔 채 시각 도달 시 안부 톡(LLM은 note로 맥락 주입, v3.1 system 그대로 + guard 후처리). 버그 수정: 앱 시작 시 빈 목록이 저장된 대화를 덮어쓰던 문제. 테스트 25개. [방어 1.2] 판단: Auto Blocker '우회'·탐지 회피는 하지 않음(필요 없고 정책 위반 소지). 실제 영향은 '사이드로드·USB 설치 차단'뿐 → 테스트 중 끄기 안내, 배포는 Play 스토어. 무결성 검사는 첫 기기 빌드 성공 후 로컬 모듈(서명 인증서 SHA-256·디버거 감지, 실패 시 경고+모델 비활성, 영구 락 X)로 진행 예정.
+
 ## TODO
 1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
-3-2. 모델 다운로드 SHA-256 검증(1.2, 손상·변조 시 재다운로드)
+3-2. 모델 다운로드 SHA-256 검증(손상·변조 시 재다운로드)
+3-3. 앱 무결성 로컬 모듈(서명 인증서 확인, soft-fail) — 첫 기기 빌드 성공 후
+3-4. 대화 로그 AES-256 암호화 저장(키: Android Keystore via expo-secure-store)
 4. 앱 이름/브랜드 확정
 5. (선택) Expo Router 전환 — AGENTS.md 권장. 화면 늘면 진행

@@ -63,10 +63,10 @@ export async function unloadLlm() {
 
 export function createLlamaEngine(name: () => string): Engine {
   return {
-    async reply(history, lang, type) {
+    async reply(history, lang, type, note) {
       const c = await loadLlm();
       const res = await c.completion({
-        messages: buildMessages(history, lang, type, name()),
+        messages: buildMessages(history, lang, type, name(), note),
         n_predict: 200,
         temperature: 0.7,
         top_p: 0.9,

@@ -1,0 +1,142 @@
+// 일정 인지 선톡: 대화에서 인지한 일정을 저장하고, 끝날 즈음 로컬 알림을 예약한다.
+// 알림 문구는 잠금화면 노출을 고려해 내용 없이 "새 메시지"만. 실제 안부 톡은 앱을 열면 대화창에 연타로 도착.
+// 서버·네트워크 사용 없음 (기기 자체 알림 스케줄러).
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Lang } from './i18n';
+import { t } from './i18n';
+import { extractEvent, sameEvent, type EventKind, type ScheduledEvent } from './schedule';
+
+export interface Followup {
+  id: string;
+  event: ScheduledEvent;
+  notifId?: string;
+  delivered: boolean;
+}
+
+const KEY = 'fbf.followups.v1';
+const STALE_MS = 24 * 3_600_000; // 하루 넘게 지난 안부는 버림 (뜬금없는 톡 방지)
+const native = Platform.OS === 'android' || Platform.OS === 'ios';
+
+async function load(): Promise<Followup[]> {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as Followup[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function save(list: Followup[]) {
+  try {
+    await AsyncStorage.setItem(KEY, JSON.stringify(list.slice(-50)));
+  } catch {}
+}
+
+// ---------- 로컬 알림 ----------
+
+type NotificationsModule = typeof import('expo-notifications');
+let notif: NotificationsModule | null = null;
+
+async function notifications(): Promise<NotificationsModule | null> {
+  if (!native) return null;
+  if (notif) return notif;
+  const N = await import('expo-notifications');
+  N.setNotificationHandler({
+    // 앱을 보고 있을 때는 알림 대신 대화창에 바로 도착하므로 배너를 띄우지 않음
+    handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  });
+  if (Platform.OS === 'android') {
+    await N.setNotificationChannelAsync('followup', { name: 'Messages', importance: N.AndroidImportance.HIGH });
+  }
+  notif = N;
+  return N;
+}
+
+async function scheduleNotification(f: Followup, name: string, lang: Lang): Promise<string | undefined> {
+  const N = await notifications();
+  if (!N) return;
+  const perm = await N.getPermissionsAsync();
+  if (!perm.granted && !(await N.requestPermissionsAsync()).granted) return;
+  return N.scheduleNotificationAsync({
+    content: { title: name, body: t(lang, 'newMessage'), data: { followupId: f.id } },
+    trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: f.event.followAt, channelId: 'followup' },
+  });
+}
+
+async function cancelNotification(id?: string) {
+  const N = await notifications();
+  if (N && id) await N.cancelScheduledNotificationAsync(id).catch(() => {});
+}
+
+// ---------- 공개 API ----------
+
+// 사용자 메시지에서 일정을 인지하면 저장 + 알림 예약. 같은 일정을 다시 말하면 새 시각으로 교체.
+export async function registerFromMessage(text: string, name: string, lang: Lang, now = new Date()): Promise<Followup | null> {
+  const event = extractEvent(text, now);
+  if (!event) return null;
+  const list = await load();
+  const dup = list.find((f) => !f.delivered && sameEvent(f.event, event));
+  if (dup) await cancelNotification(dup.notifId);
+  const f: Followup = { id: Math.random().toString(36).slice(2), event, delivered: false };
+  f.notifId = await scheduleNotification(f, name, lang).catch(() => undefined);
+  await save([...list.filter((x) => x !== dup), f]);
+  return f;
+}
+
+// 지금 보내야 할 안부 (오래된 건 정리)
+export async function dueFollowups(now = Date.now()): Promise<Followup[]> {
+  const list = await load();
+  const stale = list.filter((f) => !f.delivered && now - f.event.followAt > STALE_MS);
+  if (stale.length) await save(list.map((f) => (stale.includes(f) ? { ...f, delivered: true } : f)));
+  return list.filter((f) => !f.delivered && f.event.followAt <= now && now - f.event.followAt <= STALE_MS);
+}
+
+// 다음 안부 시각 (앱이 켜져 있는 동안 타이머용)
+export async function nextFollowAt(): Promise<number | null> {
+  const times = (await load()).filter((f) => !f.delivered).map((f) => f.event.followAt);
+  return times.length ? Math.min(...times) : null;
+}
+
+export async function markDelivered(id: string) {
+  const list = await load();
+  const f = list.find((x) => x.id === id);
+  if (f) await cancelNotification(f.notifId); // 앱에서 먼저 보냈으면 예약 알림 취소
+  await save(list.map((x) => (x.id === id ? { ...x, delivered: true } : x)));
+}
+
+export async function clearFollowups() {
+  for (const f of await load()) if (!f.delivered) await cancelNotification(f.notifId);
+  await save([]);
+}
+
+// ---------- 안부 톡 내용 ----------
+
+const KIND_NAME: Record<EventKind, Record<Lang, string>> = {
+  interview: { ko: '면접', en: 'interview', ja: '面接' },
+  presentation: { ko: '발표', en: 'presentation', ja: 'プレゼン' },
+  exam: { ko: '시험', en: 'exam', ja: '試験' },
+  meeting: { ko: '회의', en: 'meeting', ja: '会議' },
+  hospital: { ko: '병원 진료', en: 'doctor visit', ja: '病院' },
+};
+
+// LLM 맥락 주입용 상황 안내 (사용자 메시지가 아님을 명시). 프롬프트 v3.1 규칙은 system에 그대로 적용됨.
+export function followupNote(e: ScheduledEvent, lang: Lang): string {
+  const k = KIND_NAME[e.kind][lang];
+  const src = e.source.replace(/"/g, "'");
+  return {
+    ko: `[상황 안내 — 그녀의 메시지가 아님] 그녀가 전에 "${src}"라고 말했던 ${k}이(가) 끝났을 시간이다. 네가 먼저 카톡을 보내는 상황이다. 결과를 캐묻지 말고, 수고했다고 말한 뒤 지금 기분을 먼저 물어봐. 2~3문장.`,
+    en: `[Context — not a message from her] Her ${k} she mentioned earlier ("${src}") should be over by now. You are texting her first. Don't push for the result; tell her she did great and ask how she feels first. 2-3 sentences.`,
+    ja: `[状況説明 — 彼女のメッセージではない] 彼女が前に「${src}」と言っていた${k}が終わった頃だ。あなたから先にLINEを送る場面。結果を問い詰めず、お疲れさまと伝えてから今の気持ちを先に聞いて。2〜3文。`,
+  }[lang];
+}
+
+// 모델이 없을 때 쓰는 고정 안부 (2~3 말풍선으로 분할됨)
+export function followupTemplate(e: ScheduledEvent, lang: Lang): string {
+  const k = KIND_NAME[e.kind][lang];
+  return {
+    ko: `${k} 끝났어? 진짜 고생 많았어.\n결과는 천천히 얘기해도 돼. 지금 기분은 좀 어때?`,
+    en: `Is your ${k} over? You did so well getting through it.\nNo need to talk about how it went yet. How are you feeling right now?`,
+    ja: `${k}終わった？ほんとにお疲れさま。\n結果はゆっくりでいいよ。今の気分はどう？`,
+  }[lang];
+}
