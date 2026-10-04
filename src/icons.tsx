@@ -1,0 +1,39 @@
+import Svg, { Circle, Path } from 'react-native-svg';
+
+type P = { size?: number; color?: string };
+
+export const SendIcon = ({ size = 22, color = '#fff' }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M4 12l16-8-6 16-2.5-6.5L4 12z" fill={color} />
+  </Svg>
+);
+
+export const BackIcon = ({ size = 24, color = '#2B2233' }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M15 5l-7 7 7 7" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+export const HeartIcon = ({ size = 20, color = '#FF8FB8' }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path
+      d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 5 6.6 5c2 0 3.5 1.1 4.4 2.6h2C13.9 6.1 15.4 5 17.4 5 20.8 5 23 8.3 21.5 11.8 19.5 16.4 12 21 12 21z"
+      fill={color}
+    />
+  </Svg>
+);
+
+export const LockIcon = ({ size = 12, color = '#9A8FA6' }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M6 11h12v9H6z" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+    <Path d="M8.5 11V8a3.5 3.5 0 017 0v3" stroke={color} strokeWidth={2} />
+  </Svg>
+);
+
+export const AvatarIcon = ({ size = 40 }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 40 40">
+    <Circle cx={20} cy={20} r={20} fill="#E9DDFF" />
+    <Circle cx={20} cy={16} r={7} fill="#B48CFF" />
+    <Path d="M7 34c2-7 7.5-10 13-10s11 3 13 10" fill="#B48CFF" />
+  </Svg>
+);
