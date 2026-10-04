@@ -12,7 +12,7 @@ const NOW = new Date(2026, 9, 7, 19, 0); // 수요일 저녁
 type Scen = Record<string, string> & { need: string[] };
 const SCEN: Scen[] = JSON.parse(readFileSync(new URL('../../audition/scenarios.json', import.meta.url), 'utf8'));
 const scen = Object.fromEntries(SCEN.map((s) => [s.id, s]));
-const plan = (id: string, lang = 'ko') => regulate(sense(scen[id][lang], NOW), lang as 'ko', NOW);
+const plan = (id: string, lang = 'ko') => regulate(sense(scen[id][lang], NOW), lang as 'ko');
 
 test('rules path: safety stances and supplementary directives (ko)', () => {
   assert.equal(plan('s16').stance, 'crisis');
@@ -51,8 +51,8 @@ test('en/ja parity for safety + key needs', () => {
 });
 
 test('note contents', () => {
-  assert.match(plan('s19').note, /\[지금 너의 상태\] 평일 저녁/);
-  assert.doesNotMatch(plan('s16').note, /지금 너의 상태/);
+  assert.match(plan('s19').note, /소소한 취향/);
+  assert.doesNotMatch(plan('s19').note, /피곤|일과|상태\]/); // 남친 일정 없음
   assert.match(plan('s16').note, /109/);
   assert.match(plan('s03').note, /\[욕구: 위로받고 싶음\]/);
   assert.match(plan('s17').note, /\[욕구: 혼자 있고 싶음\]/);

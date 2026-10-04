@@ -3,7 +3,6 @@
 // → system 프롬프트가 매 턴 같아서 llama.rn 프롬프트 캐시가 재사용되고, 무관한 규칙이 섞여 새는 일이 줄어든다.
 import type { Lang } from '../i18n';
 import prompts from '../prompts.json';
-import { circadianBlock } from '../circadian';
 import type { Intent, Momentum } from './MomentumSensor';
 
 type DirectiveKey = keyof typeof prompts.directives;
@@ -20,8 +19,8 @@ const ORDER: Intent[] = ['self_blame', 'complaint', 'reassure_check', 'subtext',
 const MAX_DIRECTIVES = 3; // 소형 모델이 헷갈리지 않게 상한
 const HEAVY_NEEDS: Stance[] = ['crisis', 'space', 'comfort', 'reassurance'];
 
-// 욕구 → 욕구 지침 1개 + (규칙이 잡은) 상황 지침 보조 + 자기 얘기 허용 시 가상 일과
-export function regulate(m: Momentum, lang: Lang, now: Date = new Date()): Strategy {
+// 욕구 → 욕구 지침 1개 + (규칙이 잡은) 상황 지침 보조. 남친 일정(바쁨·근무)은 없음 → 언제든 바로 공감
+export function regulate(m: Momentum, lang: Lang): Strategy {
   const stance: Stance = m.risk === 'crisis' ? 'crisis' : m.need;
   if (stance === 'crisis' || stance === 'space') {
     // 위기·거리두기: 욕구 지침만. 다른 지침·자기 얘기 모두 끔 (위기 상담 번호는 guard가 덧붙임)
@@ -31,11 +30,10 @@ export function regulate(m: Momentum, lang: Lang, now: Date = new Date()): Strat
   // 자기 얘기: 그녀가 남친을 챙겼거나 일상 교감일 때만. 힘든 대화에서는 금지 (대화의 중심은 그녀)
   const selfDisclosure = !HEAVY_NEEDS.includes(stance) && (m.aboutHim || stance === 'connect');
   if (selfDisclosure) directives.push('self_disclosure');
-  return { stance, directives, selfDisclosure, note: block(stance, directives, lang, selfDisclosure ? now : undefined) };
+  return { stance, directives, selfDisclosure, note: block(stance, directives, lang) };
 }
 
-function block(stance: Stance, keys: DirectiveKey[], lang: Lang, now?: Date): string {
+function block(stance: Stance, keys: DirectiveKey[], lang: Lang): string {
   const lines = [prompts.stances[stance][lang], ...keys.map((k) => prompts.directives[k][lang])];
-  if (now) lines.push(circadianBlock(lang, now));
   return `${prompts.directive_label[lang]}\n${lines.join('\n')}`;
 }

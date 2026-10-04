@@ -19,7 +19,7 @@ export const types: Record<MbtiType, TypeInfo> = prompts.types;
 // 말투 예시 대화 [user, assistant]. LLM 연동 시 system 다음 메시지로 삽입.
 export const fewShot: Record<Lang, string[][]> = prompts.fewshot;
 
-// 항상 같은 핵심 system 프롬프트 (상황별 지침·가상 일과는 agent/CognitiveRegulator가 마지막 턴에 주입)
+// 항상 같은 핵심 system 프롬프트 (상황별 지침은 agent/CognitiveRegulator가 마지막 턴에 주입)
 export function systemPrompt(lang: Lang, type: MbtiType, name = ''): string {
   const n = name ? { ko: `이름: ${name}.`, en: `Your name: ${name}.`, ja: `名前: ${name}。` }[lang] : '';
   return [base[lang], types[type].prompt[lang], n].filter(Boolean).join('\n');
@@ -43,7 +43,7 @@ export const firstTalk: Record<TimeSlot, Record<Lang, string[]>> = {
     ja: ['今日どうだった？', 'しんどいことあったら全部話して'],
   },
   night: {
-    ko: ['아직 안 자?', '자기 전에 목소리 듣고 싶다'],
+    ko: ['아직 안 자?', '자기 전에 너랑 얘기하고 싶었어'],
     en: ['Still up?', 'I wanted to talk to you before bed'],
     ja: ['まだ起きてる？', '寝る前に少し話したいな'],
   },
