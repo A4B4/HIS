@@ -9,10 +9,9 @@ interface Props {
   lang: Lang;
   first: boolean;
   showTime: boolean;
-  name: string;
 }
 
-export function Bubble({ msg, lang, first, showTime, name }: Props) {
+export function Bubble({ msg, lang, first, showTime }: Props) {
   const me = msg.sender === 'me';
   const meta = (
     <View style={[styles.meta, me ? styles.metaMe : null]}>
@@ -24,7 +23,6 @@ export function Bubble({ msg, lang, first, showTime, name }: Props) {
     <View style={[styles.row, me ? styles.rowMe : null, first ? styles.gap : null]}>
       {!me && <View style={styles.avatar}>{first && <AvatarIcon size={38} />}</View>}
       <View style={styles.col}>
-        {!me && first && <Text style={styles.name}>{name}</Text>}
         <View style={[styles.line, me ? styles.lineMe : null]}>
           {me && meta}
           <View style={[styles.bubble, me ? styles.bMe : styles.bBf]}>
@@ -45,7 +43,6 @@ const styles = StyleSheet.create({
   gap: { marginTop: 12 },
   avatar: { width: 42 },
   col: { flexShrink: 1, maxWidth: '78%' },
-  name: { fontSize: 12, color: colors.sub, marginBottom: 4, marginLeft: 2 },
   line: { flexDirection: 'row', alignItems: 'flex-end' },
   lineMe: { justifyContent: 'flex-end' },
   bubble: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: radius.bubble, flexShrink: 1 },

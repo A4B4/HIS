@@ -22,13 +22,14 @@ import {
   timeSlot,
   type Msg,
 } from './src/logic';
-import { firstTalk, type MbtiType } from './src/persona';
+import { firstTalk } from './src/persona';
 import { mockEngine } from './src/engine';
-import { loadMsgs, saveMsgs } from './src/storage';
+import { defaultSettings, loadMsgs, loadSettings, saveMsgs, saveSettings, type Settings } from './src/storage';
 import { Bubble } from './src/components/Bubble';
 import { Typing } from './src/components/Typing';
 import { DateDivider } from './src/components/DateDivider';
-import { BackIcon, LockIcon, SendIcon } from './src/icons';
+import { SettingsScreen } from './src/components/SettingsScreen';
+import { AvatarIcon, GearIcon, SendIcon } from './src/icons';
 
 const BF_NAME = { ko: '하준', en: 'Ethan', ja: '湊' };
 const uid = () => Math.random().toString(36).slice(2);
@@ -36,8 +37,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>(detectLang());
-  const [type, setType] = useState<MbtiType>('ESFP');
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [showSettings, setShowSettings] = useState(false);
+  const lang: Lang = settings.lang === 'auto' ? detectLang() : settings.lang;
+  const name = settings.bfName.trim() || BF_NAME[lang];
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
@@ -62,13 +65,15 @@ export default function App() {
 
   // 로드 + 시간 인지 선톡
   useEffect(() => {
-    loadMsgs().then(async (saved) => {
+    Promise.all([loadMsgs(), loadSettings()]).then(async ([saved, st]) => {
       setMsgs(saved);
+      setSettings(st);
+      const l = st.lang === 'auto' ? detectLang() : st.lang;
       const last = saved[saved.length - 1];
       if (!last || Date.now() - last.ts > SILENCE_MS) {
         busy.current = true;
         await wait(700);
-        await sendBursts(firstTalk[timeSlot()][lang].join('\n'));
+        await sendBursts(firstTalk[timeSlot()][l].join('\n'));
         busy.current = false;
       }
     });
@@ -78,6 +83,11 @@ export default function App() {
   useEffect(() => {
     saveMsgs(msgs);
   }, [msgs]);
+
+  const updateSettings = (st: Settings) => {
+    setSettings(st);
+    saveSettings(st);
+  };
 
   const onSend = async () => {
     const text = input.trim();
@@ -90,7 +100,7 @@ export default function App() {
     busy.current = true;
     await wait(600 + Math.random() * 900);
     setMsgs((prev) => prev.map((m) => (m.sender === 'me' ? { ...m, read: true } : m)));
-    const reply = await mockEngine.reply(history, lang, type);
+    const reply = await mockEngine.reply(history, lang, settings.type);
     await sendBursts(reply);
     busy.current = false;
   };
@@ -102,27 +112,13 @@ export default function App() {
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar style="dark" />
         <View style={styles.header}>
-          <BackIcon />
-          <View style={styles.hCenter}>
-            <Text style={styles.hName}>{BF_NAME[lang]}</Text>
-            <Text style={styles.hSub}>{t(lang, 'online')}</Text>
-          </View>
-          <View style={styles.chips}>
-            {(['ESFP', 'ENFJ'] as MbtiType[]).map((m) => (
-              <Pressable key={m} onPress={() => setType(m)} style={[styles.chip, type === m && styles.chipOn]}>
-                <Text style={[styles.chipT, type === m && styles.chipTOn]}>{m}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-        <View style={styles.langRow}>
-          <LockIcon />
-          <Text style={styles.notice}>{t(lang, 'onDevice')}</Text>
-          {(['ko', 'en', 'ja'] as Lang[]).map((l) => (
-            <Pressable key={l} onPress={() => setLang(l)}>
-              <Text style={[styles.lang, lang === l && styles.langOn]}>{l.toUpperCase()}</Text>
-            </Pressable>
-          ))}
+          <AvatarIcon size={32} />
+          <Text style={styles.hName} numberOfLines={1}>
+            {name}
+          </Text>
+          <Pressable onPress={() => setShowSettings(true)} hitSlop={12} accessibilityLabel={t(lang, 'settings')}>
+            <GearIcon size={20} />
+          </Pressable>
         </View>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <FlatList
@@ -137,7 +133,6 @@ export default function App() {
                 <Bubble
                   msg={item}
                   lang={lang}
-                  name={BF_NAME[lang]}
                   first={isFirstInGroup(data, index)}
                   showTime={showTime(data, index)}
                 />
@@ -162,6 +157,20 @@ export default function App() {
             </Pressable>
           </View>
         </KeyboardAvoidingView>
+        {showSettings && (
+          <View style={StyleSheet.absoluteFill}>
+            <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+              <SettingsScreen
+                settings={settings}
+                lang={lang}
+                defaultName={BF_NAME[lang]}
+                onChange={updateSettings}
+                onClearChat={() => setMsgs([])}
+                onClose={() => setShowSettings(false)}
+              />
+            </SafeAreaView>
+          </View>
+        )}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -172,32 +181,16 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    gap: 10,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: colors.header,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
   },
-  hCenter: { flex: 1, marginLeft: 8 },
-  hName: { fontSize: 17, fontWeight: '700', color: colors.text },
-  hSub: { fontSize: 11, color: colors.accent },
-  chips: { flexDirection: 'row', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 1, borderColor: colors.bubbleMeBorder },
-  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipT: { fontSize: 11, color: colors.sub, fontWeight: '600' },
-  chipTOn: { color: '#fff' },
-  langRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
-  notice: { fontSize: 11, color: colors.sub, marginRight: 6 },
-  lang: { fontSize: 11, color: colors.sub, paddingHorizontal: 4 },
-  langOn: { color: colors.accent, fontWeight: '700' },
+  hName: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     padding: 8,
     gap: 8,
-    backgroundColor: colors.header,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
   },
   input: {
     flex: 1,
@@ -207,7 +200,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
     borderRadius: radius.input,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.inputBg,
     fontSize: 15,
     color: colors.text,
   },
