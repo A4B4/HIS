@@ -30,7 +30,7 @@
 - `scripts/build-messages.ts` 오디션이 앱과 같은 파이프라인으로 메시지 생성
 - `src/agent/NeedJudge.ts` LLM 욕구 판단(감정 자유 서술 + 욕구 8가지: crisis·space·comfort·reassurance·attention·celebrate·playful·connect, JSON 스키마, 실패 시 규칙). 규칙 지각은 안전장치·보조·예비
 - `src/storage.ts` 대화+설정(`fbf.settings.v1`) → `src/kv.ts`(문서 폴더 JSON 파일, 웹 localStorage) (암호화 TODO)
-- `src/icons.tsx` View·Text 아이콘(SVG 없음)
+- `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
 ## 실행
@@ -94,6 +94,8 @@
 - 2026-10-04: 남친 가상 일과(circadian: 출근·회의·퇴근 상태) 제거 — 사용자는 원할 때 즉시 공감받길 원함. prompts v7.2: base에 "언제든 바로 곁에 있다, 바빠·일하는 중·피곤해·자고 있었어 핑계 금지"(ko/en/ja), self_disclosure·comfort에서 피곤함/일과 삭제. regulate(m, lang) now 인자 제거, run.py `--slot` 삭제(고정 NOW). 선톡 "목소리 듣고 싶다"→"너랑 얘기하고 싶었어". 테스트 42.
 
 - 2026-10-04: 경량화. 네이티브 의존성 4개 제거: react-native-svg(아이콘 View·Text), AsyncStorage(kv.ts JSON 파일), expo-localization(Intl), expo-dev-client(개발은 `expo run:android` 디버그). APK: arm64-v8a만(x86_64·armeabi 제외, llama.rn x86_64 26MB 등), R8 minify+shrinkResources. eas development 프로필 삭제. 기존 AsyncStorage 데이터 이전 없음(배포 전). 실기기 빌드 미검증 → R8 오류 시 enableMinify* 끄기.
+
+- 2026-10-04: 사용자 결정: UI/UX용 라이브러리는 용량 작아 유지 → react-native-svg·SVG 아이콘 복구. 경량화 대상은 UI 외(AsyncStorage·localization·dev-client 제거, arm64·R8 유지).
 
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
