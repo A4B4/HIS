@@ -39,9 +39,16 @@ export function stripOpener(text: string): string {
   return rest.trim() ? rest : text;
 }
 
+// 문자 대화인데 통화하는 듯한 표현 교정 ("목소리가 힘들어 보여" → "말투가 힘들어 보여"). 프롬프트 금지에도 반복됨
+export function fixTextingWords(text: string, lang: Lang): string {
+  if (lang === 'ko') return text.replace(/목소리\s?(\(글\))?/g, '말투');
+  if (lang === 'en') return text.replace(/\byour voice\b/gi, 'your words');
+  return text; // ja '声'는 다른 뜻(歌声 등)이 많아 건드리지 않음
+}
+
 // 엔진 답장 → 앱에 표시할 최종 답장.
 export function finalizeReply(userText: string, reply: string, lang: Lang): string {
-  const out = stripOpener(limitEmoji(reply, 1));
+  const out = fixTextingWords(stripOpener(limitEmoji(reply, 1)), lang);
   // 모델이 이미 상담 번호를 말했으면 고정 문구를 덧붙이지 않음 (같은 안내 반복 방지)
   const hasHotline = /109|988|0120-?061-?338/.test(out);
   return detectCrisis(userText) && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;
