@@ -24,13 +24,13 @@
 - `src/guard.ts` 출력 후처리(이모지 1개, 위기 안내)
 - `src/__tests__/` node:test (`npm test`)
 - `src/llm.ts` llama.rn 엔진(n_ctx 4096, CPU, enable_thinking false, 성능 stats) · `src/messages.ts` LLM 메시지 구성(system→few-shot→최근 12개) · `src/model.ts` 모델 파일(다운로드 이어받기, 기기 파일 가져오기, 삭제) · `src/components/ModelSection.tsx` 설정 내 모델 관리·성능 표시
-- Android: `app.json` package com.a4b4.his, plugins llama.rn·expo-dev-client·build-properties(minSdk 26), `eas.json` development=APK. 가이드 `docs/ANDROID.md`
+- Android: `app.json` package com.a4b4.his, plugins llama.rn·build-properties(minSdk 26, arm64-v8a 전용, R8 minify+shrink)·notifications, `eas.json` preview=APK. 가이드 `docs/ANDROID.md`
 - `src/schedule.ts` 일정 인지(규칙 기반 ko/en/ja: 면접·발표·시험·회의·병원 + 날짜/시각 → 시작·종료·안부 시각, 지난 일 무시, 23~8시 회피) · `src/proactive.ts` 안부 저장·로컬 알림 예약(expo-notifications, 잠금화면엔 "새 메시지"만)·안부 문구(LLM 상황 안내 note / 모델 없을 때 템플릿)
 - `src/agent/` 3계층: MomentumSensor(위기·분위기·의도·일정 지각, 규칙 기반) → CognitiveRegulator(태세 결정 + 지침 최대 3개 + 자기 얘기 허용 여부) → ExecutionBottleneck(기억 자리 + 메시지 조립 + 추론 + guard). 흐름도 `docs/ARCHITECTURE.md`
 - `scripts/build-messages.ts` 오디션이 앱과 같은 파이프라인으로 메시지 생성
 - `src/agent/NeedJudge.ts` LLM 욕구 판단(감정 자유 서술 + 욕구 8가지: crisis·space·comfort·reassurance·attention·celebrate·playful·connect, JSON 스키마, 실패 시 규칙). 규칙 지각은 안전장치·보조·예비
-- `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
-- `src/icons.tsx` SVG
+- `src/storage.ts` 대화+설정(`fbf.settings.v1`) → `src/kv.ts`(문서 폴더 JSON 파일, 웹 localStorage) (암호화 TODO)
+- `src/icons.tsx` View·Text 아이콘(SVG 없음)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
 ## 실행
@@ -92,6 +92,8 @@
 - 2026-10-04: install_preview.bat 기본을 로컬 빌드로 변경(Expo 계정·dev 서버 불필요): ANDROID_HOME/JAVA_HOME 자동 탐지(Android Studio jbr) → prebuild → assembleRelease(디버그 키 서명) → dist\his-preview.apk → adb. EAS는 `eas` 인자로 유지. docs/ANDROID.md 갱신.
 
 - 2026-10-04: 남친 가상 일과(circadian: 출근·회의·퇴근 상태) 제거 — 사용자는 원할 때 즉시 공감받길 원함. prompts v7.2: base에 "언제든 바로 곁에 있다, 바빠·일하는 중·피곤해·자고 있었어 핑계 금지"(ko/en/ja), self_disclosure·comfort에서 피곤함/일과 삭제. regulate(m, lang) now 인자 제거, run.py `--slot` 삭제(고정 NOW). 선톡 "목소리 듣고 싶다"→"너랑 얘기하고 싶었어". 테스트 42.
+
+- 2026-10-04: 경량화. 네이티브 의존성 4개 제거: react-native-svg(아이콘 View·Text), AsyncStorage(kv.ts JSON 파일), expo-localization(Intl), expo-dev-client(개발은 `expo run:android` 디버그). APK: arm64-v8a만(x86_64·armeabi 제외, llama.rn x86_64 26MB 등), R8 minify+shrinkResources. eas development 프로필 삭제. 기존 AsyncStorage 데이터 이전 없음(배포 전). 실기기 빌드 미검증 → R8 오류 시 enableMinify* 끄기.
 
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
