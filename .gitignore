@@ -46,3 +46,4 @@ audition/out/
 
 # 설치용 APK
 dist/
+__pycache__/
