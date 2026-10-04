@@ -18,6 +18,7 @@ export type Intent =
 
 export interface Momentum {
   mood: Mood; // 타이핑 호흡에도 사용
+  intensity: number; // 0~1 감정 강도 (위기 1.0). 고민 시간 등 호흡 조절에 사용
   risk: 'none' | 'crisis';
   intents: Intent[];
   event: ScheduledEvent | null;
@@ -36,11 +37,28 @@ const RULES: [Intent, RegExp][] = [
   ['subtext', /^(됐어|몰라|아 몰라|짜증나|그냥|ㅇㅇ|응|whatever|fine\.?|forget it|もういい|別に|知らない)[.!~ ]*$|다 짜증나|everything'?s (just )?annoying|全部イライラ/i],
 ];
 
+const BASE_INTENSITY: Record<Mood, number> = { crisis: 1, heavy: 0.6, excited: 0.6, neutral: 0.3, light: 0.2 };
+const AMPLIFIERS = [
+  /너무|진짜|완전|정말|엄청|미치겠|so |really|totally|ほんと|すごく|めっちゃ/i, // 강조어
+  /[ㅠㅜ]{2,}|😭|😢/, // 울음
+  /[!?！？]{2,}/, // 연속 문장부호
+  /(.)\1{3,}/, // 같은 글자 반복 (ㅋㅋㅋㅋ, 아아아아)
+];
+
+// 분위기 기본값 + 강조 신호(각 +0.1) + 무거운 의도(+0.1). 위기는 항상 1.0
+export function intensityOf(text: string, mood: Mood, intents: Intent[]): number {
+  if (mood === 'crisis') return 1;
+  let v = BASE_INTENSITY[mood] + AMPLIFIERS.filter((re) => re.test(text)).length * 0.1;
+  if (intents.some((i) => i === 'self_blame' || i === 'distance')) v += 0.1;
+  return Math.min(1, Math.round(v * 100) / 100);
+}
+
 export function sense(userText: string, now: Date = new Date()): Momentum {
   const text = userText.trim();
   const crisis = detectCrisis(text);
   const intents = crisis ? [] : RULES.filter(([, re]) => re.test(text)).map(([i]) => i);
   // 분명한 거리 요청이 있으면 '서운함 해석(subtext)'보다 존중이 우선
   const final = intents.includes('distance') ? intents.filter((i) => i !== 'subtext') : intents;
-  return { mood: classifyMood(text), risk: crisis ? 'crisis' : 'none', intents: final, event: extractEvent(text, now) };
+  const mood = classifyMood(text);
+  return { mood, intensity: intensityOf(text, mood, final), risk: crisis ? 'crisis' : 'none', intents: final, event: extractEvent(text, now) };
 }
