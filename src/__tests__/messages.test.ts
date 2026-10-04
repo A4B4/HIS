@@ -29,3 +29,12 @@ test('only recent HISTORY messages used', () => {
   assert.equal(texts.at(-1), 'msg39');
   assert.ok(texts.length <= HISTORY);
 });
+
+test('note is appended as final user turn (merged if last is user)', () => {
+  const bfLast = [m('me', '내일 3시 면접', 0), m('bf', '응원할게', 1)];
+  const a = buildMessages(bfLast, 'ko', 'ENFJ', '하준', '[상황 안내] 면접 끝남');
+  assert.deepEqual(a.at(-1), { role: 'user', content: '[상황 안내] 면접 끝남' });
+  const meLast = [m('me', '집 가는 중', 0)];
+  const b = buildMessages(meLast, 'ko', 'ENFJ', '하준', '[상황 안내] 면접 끝남');
+  assert.equal(b.at(-1)!.content, '집 가는 중\n\n[상황 안내] 면접 끝남');
+});

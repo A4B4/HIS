@@ -37,7 +37,7 @@ export default function App() {
     [model],
   );
 
-  const { msgs, typing, send, clear } = useChat({ ready: loaded, engine, lang, type: settings.type });
+  const { msgs, typing, send, clear } = useChat({ ready: loaded, engine, lang, type: settings.type, name });
   const listRef = useRef<FlatList<Msg>>(null);
 
   return (

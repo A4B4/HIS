@@ -73,6 +73,8 @@ goto :done
 echo.
 echo No phone found. On the phone: Settings - About phone - tap Build number 7 times,
 echo then Developer options - turn on USB debugging. Connect USB and allow this PC.
+echo Samsung: Auto Blocker blocks USB commands. Turn it off while testing:
+echo Settings - Security and privacy - Auto Blocker.
 choice /c RS /m "R = retry, S = skip and install manually"
 if errorlevel 2 goto :manual
 goto :install
@@ -81,6 +83,7 @@ goto :install
 echo.
 echo Install failed. If it says UPDATE_INCOMPATIBLE, an app with a different signature is installed.
 echo Uninstall HIS on the phone first. Note: this also deletes the model inside the app.
+echo Samsung: if Auto Blocker is on, USB install and APK install are blocked. Turn it off while testing.
 goto :fail
 
 :manual
@@ -89,7 +92,7 @@ echo adb not available or skipped. Install manually:
 echo   1. Copy %APK% to the phone and open it, or
 echo   2. Open this link on the phone:
 if exist dist\apk_url.txt type dist\apk_url.txt
-echo   Allow "install unknown apps" when asked.
+echo   Allow "install unknown apps" when asked. Samsung: turn off Auto Blocker first.
 goto :done
 
 :no_node

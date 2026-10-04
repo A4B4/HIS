@@ -6,7 +6,8 @@ import type { MbtiType } from './persona';
 import type { Msg } from './logic';
 
 export interface Engine {
-  reply(history: Msg[], lang: Lang, type: MbtiType): Promise<string>;
+  // note: 사용자 메시지가 아닌 상황 안내(예: 일정 끝난 뒤 먼저 안부). 목업은 무시함.
+  reply(history: Msg[], lang: Lang, type: MbtiType, note?: string): Promise<string>;
 }
 
 const canned: Record<Lang, Record<'sad' | 'tired' | 'happy' | 'default', string[]>> = {
