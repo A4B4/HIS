@@ -2,6 +2,7 @@
 import type { Lang } from './i18n';
 import type { TimeSlot } from './logic';
 import prompts from './prompts.json';
+import { circadianBlock } from './circadian';
 
 export const MBTI_TYPES = ['ENFJ', 'ENFP', 'ESFJ', 'ESFP', 'INFJ', 'INFP', 'ISFJ', 'ISFP'] as const;
 export type MbtiType = (typeof MBTI_TYPES)[number];
@@ -19,9 +20,9 @@ export const types: Record<MbtiType, TypeInfo> = prompts.types;
 // 말투 예시 대화 [user, assistant]. LLM 연동 시 system 다음 메시지로 삽입.
 export const fewShot: Record<Lang, string[][]> = prompts.fewshot;
 
-export function systemPrompt(lang: Lang, type: MbtiType, name = ''): string {
+export function systemPrompt(lang: Lang, type: MbtiType, name = '', now: Date = new Date()): string {
   const n = name ? { ko: `이름: ${name}.`, en: `Your name: ${name}.`, ja: `名前: ${name}。` }[lang] : '';
-  return [base[lang], types[type].prompt[lang], n].filter(Boolean).join('\n');
+  return [base[lang], types[type].prompt[lang], n, circadianBlock(lang, now)].filter(Boolean).join('\n');
 }
 
 // 선톡 템플릿(LLM 미로딩 시 폴백).

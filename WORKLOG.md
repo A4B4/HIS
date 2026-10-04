@@ -26,6 +26,7 @@
 - `src/llm.ts` llama.rn 엔진(n_ctx 4096, CPU, enable_thinking false, 성능 stats) · `src/messages.ts` LLM 메시지 구성(system→few-shot→최근 12개) · `src/model.ts` 모델 파일(다운로드 이어받기, 기기 파일 가져오기, 삭제) · `src/components/ModelSection.tsx` 설정 내 모델 관리·성능 표시
 - Android: `app.json` package com.a4b4.his, plugins llama.rn·expo-dev-client·build-properties(minSdk 26), `eas.json` development=APK. 가이드 `docs/ANDROID.md`
 - `src/schedule.ts` 일정 인지(규칙 기반 ko/en/ja: 면접·발표·시험·회의·병원 + 날짜/시각 → 시작·종료·안부 시각, 지난 일 무시, 23~8시 회피) · `src/proactive.ts` 안부 저장·로컬 알림 예약(expo-notifications, 잠금화면엔 "새 메시지"만)·안부 문구(LLM 상황 안내 note / 모델 없을 때 템플릿)
+- `src/circadian.ts` 남친 가상 일과(시각·요일 → 상태 문구, 원본 prompts.json circadian) → system 프롬프트 끝에 주입
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
 - `src/icons.tsx` SVG
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
@@ -66,8 +67,11 @@
 
 - 2026-10-04: [관계성 1.3] 일정 인지 선톡 구현. 메시지 전송 시 일정 인지 → 안부 예약(알림) → 앱 진입/복귀/앱 켜둔 채 시각 도달 시 안부 톡(LLM은 note로 맥락 주입, v3.1 system 그대로 + guard 후처리). 버그 수정: 앱 시작 시 빈 목록이 저장된 대화를 덮어쓰던 문제. 테스트 25개. [방어 1.2] 판단: Auto Blocker '우회'·탐지 회피는 하지 않음(필요 없고 정책 위반 소지). 실제 영향은 '사이드로드·USB 설치 차단'뿐 → 테스트 중 끄기 안내, 배포는 Play 스토어. 무결성 검사는 첫 기기 빌드 성공 후 로컬 모듈(서명 인증서 SHA-256·디버거 감지, 실패 시 경고+모델 비활성, 영구 락 X)로 진행 예정.
 
+- 2026-10-04: 프롬프트 v4(사용자 제안 'Ego Core' 반영, v3.1 위에 추가): 말 뒤의 마음(단답·"귀찮아"=서운함 신호), 자책·좌절(사실 반박·해결책·동의 금지, 기계적 위로 금지), 다툼 시 안전기지(납작 엎드리지 않기), 너의 하루(가상 일과 기반 소소한 취약성 공유, 그녀 말에 힘 얻음). 수정해서 반영한 점: ①"연락하지 마"를 무조건 서운함으로 해석하지 않고 거리 요청은 존중+문 열어두기(무시하면 '싫다는데 계속'이 됨) ②예시의 "오빠" 자기호칭 금지(사용자 나이 다양) ③"관계 주도권"은 통제로 번질 위험 → '흔들리지 않는 안정감'으로 표현 ④JSON 메타 설명 대신 4B가 따르기 쉬운 구체 지시로. 시나리오 s17(거리두기)·s18(자책)·s19(남친의 하루) 추가, check.py 규칙 추가. 한국어 프롬프트 1235→1994자(+60%) → 기기에서 첫 답장 지연 증가 가능, 실측 후 압축 검토.
+
 ## TODO
-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
+1. v4 회귀(Gemma, PC): `--name gemma_v4 --ids s02,s03,s07,s13,s16,s17,s18,s19 --langs ko`
+1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
