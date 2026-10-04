@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# audition
+audition/models/
+audition/out/
+audition/key.json
+audition/sheet.csv

@@ -24,6 +24,7 @@
 ## 로그
 - 2026-10-04: 이전 세션 산출물 유실(미push) → 요약 기반 재작성. 웹 프리뷰 OK. 한글 줄바꿈 해결(web keep-all / iOS hangul-word / Android U+2060). 화면 문구 다국어 해결.
 - GitHub 토큰 무효 → push 불가. 사용자 재연결 필요.
+- 오디션 파이프라인 재작성(`audition/`), 가짜 데이터로 make/score 검증 OK. huggingface.co 네트워크 정책 차단 → 모델 다운로드 불가. 사용자 로컬 실행 또는 허용 도메인 추가 필요.
 
 ## TODO
 1. 오디션: Qwen3.5-4B 실행 → (선택) Gemma-4-E4B → 블라인드 채점 → 모델 확정
