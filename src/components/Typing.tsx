@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { colors, radius } from '../theme';
 
 export function Typing() {
-  const dots = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
+  const [dots] = useState(() => [0, 1, 2].map(() => new Animated.Value(0)));
   useEffect(() => {
     const anims = dots.map((v, i) =>
       Animated.loop(
@@ -17,7 +17,7 @@ export function Typing() {
     );
     anims.forEach((a) => a.start());
     return () => anims.forEach((a) => a.stop());
-  }, []);
+  }, [dots]);
   return (
     <View style={styles.row}>
       <View style={styles.bubble}>

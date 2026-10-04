@@ -19,8 +19,11 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
   }, [onChanged]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    modelStatus().then((s) => {
+      setStatus(s);
+      onChanged(s);
+    });
+  }, [onChanged]);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);

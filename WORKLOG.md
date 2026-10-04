@@ -10,7 +10,9 @@
 - 대화창 원칙: 유저와 AI 둘만의 공간. 헤더=아바타+이름+설정(톱니)만. 말풍선 위 이름 없음. 메타 UI(성격·언어·안내)는 설정 화면으로.
 
 ## 구조
-- `App.tsx` 채팅 화면 + 설정 오버레이(상태 전환, 라우터 미사용)
+- `App.tsx` 화면 조립만 (상태 전환, 라우터 미사용)
+- `src/hooks/useChat.ts` 대화 흐름 · `src/hooks/useSettings.ts` 설정
+- `src/components/` Bubble, Typing, DateDivider, ChatHeader, InputBar, SettingsScreen, ModelSection
 - `src/components/SettingsScreen.tsx` 이름·성격 8종·언어(Auto/ko/en/ja)·개인정보 안내·대화 삭제
 - `src/logic.ts` 말풍선 분할 `splitIntoBubbles`, 연타 지연 `burstDelay`, 그룹/시간/날짜 판단, `keepAll`(한글 줄바꿈), `timeSlot`
 - `src/prompts.json` 시스템 프롬프트 원본(v2, base×lang + 성격 8종). 앱(`persona.ts`)과 오디션(`run.py`)이 공유
@@ -24,12 +26,13 @@
 - `src/llm.ts` llama.rn 엔진(n_ctx 4096, CPU, enable_thinking false, 성능 stats) · `src/messages.ts` LLM 메시지 구성(system→few-shot→최근 12개) · `src/model.ts` 모델 파일(다운로드 이어받기, 기기 파일 가져오기, 삭제) · `src/components/ModelSection.tsx` 설정 내 모델 관리·성능 표시
 - Android: `app.json` package com.a4b4.his, plugins llama.rn·expo-dev-client·build-properties(minSdk 26), `eas.json` development=APK. 가이드 `docs/ANDROID.md`
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
-- `src/components/` Bubble, Typing, DateDivider · `src/icons.tsx` SVG
+- `src/icons.tsx` SVG
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
 ## 실행
 - 패키지 설치: `EXPO_OFFLINE=1 npx expo install <pkg>` (api.expo.dev 프록시 차단)
-- 타입체크 `npx tsc --noEmit` · 웹 `EXPO_OFFLINE=1 npx expo export -p web`
+- 타입체크 `npx tsc --noEmit`(noUnusedLocals) · 테스트 `npm test` · 린트 `EXPO_OFFLINE=1 npm run lint` · 웹 `EXPO_OFFLINE=1 npx expo export -p web`
+- 휴대폰 설치(Windows): `install_preview.bat` (EAS preview 빌드 → APK 다운로드 → adb 설치 → 모델 복사)
 
 ## 로그
 - 2026-10-04: 이전 세션 산출물 유실(미push) → 요약 기반 재작성. 웹 프리뷰 OK. 한글 줄바꿈 해결(web keep-all / iOS hangul-word / Android U+2060). 화면 문구 다국어 해결.
@@ -57,6 +60,8 @@
 - 2026-10-04: 카피캣 방어 4종 검토. 구현: [1.1] 대화 파일 로컬 파서(`chatimport.ts`), [1.4] 동적 타이핑 호흡(`pacing.ts`, App 연결, 기존 burstDelay 제거). 테스트 12개 통과(`npm test`). 보류/수정: [1.1] '보안 기능 우회'는 하지 않음(OS 파일 선택기로 사용자가 고른 파일만), 이미지 OCR은 dev build 후(ML Kit 온디바이스). [1.2] SHA-256은 '모델 다운로드 손상 검증' 용도로만(클라이언트 무결성 검사는 디컴파일로 제거 가능해 카피캣 방어 효과 낮음, '영구 락'은 정상 사용자 피해 위험). [1.3] 감정 이력 케어는 RAG 메모리 단계에서 구현(잠금화면 알림에 민감 내용 노출 금지, 사용자 끄기 옵션).
 
 - 2026-10-04: 대상 기기 Android 확정. llama.rn(0.13.0-rc.6) 연동: 모델 준비 시 온디바이스 엔진, 아니면 목업. 실패 시 목업으로 대체하고 `last error` 표시. 테스트 14개 통과, 웹 export OK, `expo prebuild -p android` OK(OpenCL·Hexagon 매니페스트 확인). 이 컨테이너엔 Android SDK 없어 APK 빌드는 사용자 측(EAS 또는 로컬).
+
+- 2026-10-04: 정리·리팩토링. 삭제: LICENSE(Expo 템플릿), splash-icon.png, audition/blind.py, 미사용 i18n 키·아이콘·색상·PROMPT_VERSION. App.tsx → useChat/useSettings 훅 + ChatHeader/InputBar 분리. 버그 수정: 답장 중 보낸 메시지가 무시되던 문제(마지막으로 답한 메시지 id 추적, 묶어서 한 번 답함), "!!"가 "! !"로 갈라지던 말풍선 분할. ESLint(eslint-config-expo) 도입·0건, tsconfig noUnused*. llama.rn proguard 규칙 추가. `install_preview.bat`(ASCII·CRLF, .gitattributes) + docs/ANDROID.md 갱신. expo-doctor는 네트워크 차단 2건 외 통과.
 
 ## TODO
 1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)

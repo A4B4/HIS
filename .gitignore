@@ -43,5 +43,6 @@ yarn-error.*
 # audition
 audition/models/
 audition/out/
-audition/key.json
-audition/sheet.csv
+
+# 설치용 APK
+dist/

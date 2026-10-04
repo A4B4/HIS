@@ -9,17 +9,20 @@
 ## 실행
 ```bash
 npm install
-npx expo start          # Expo Go / 웹
+npx expo start --web    # 웹 프리뷰 (목업 응답)
+npm test                # 단위 테스트
+npm run lint            # ESLint
 npx tsc --noEmit        # 타입체크
 ```
+휴대폰 설치: `install_preview.bat` (Windows) → [`docs/ANDROID.md`](docs/ANDROID.md)
 
 ## 구조
-- `App.tsx` 대화창 + 설정 오버레이
+- `App.tsx` 화면 조립 (헤더·대화 목록·입력창·설정 오버레이)
+- `src/hooks/useChat.ts` 대화 흐름 (복원, 선톡, 답장 생성 → 후처리 → 타이핑 호흡, 답장 중 새 메시지 처리)
+- `src/hooks/useSettings.ts` 설정 로드·저장, 화면 언어·이름
 - `src/logic.ts` 말풍선 분할·연타, 한글 줄바꿈, 시간대 판단
 - `src/persona.ts` 성격 프롬프트, 선톡
 - `src/engine.ts` 엔진 인터페이스·목업 / `src/llm.ts` llama.rn 온디바이스 엔진 / `src/model.ts` 모델 파일 관리
 - `audition/` 모델 오디션(시나리오 45개, 블라인드 채점)
-
-Android 기기 테스트: [`docs/ANDROID.md`](docs/ANDROID.md)
 
 진행 상황·다음 할 일: [`WORKLOG.md`](WORKLOG.md)

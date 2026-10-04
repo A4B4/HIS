@@ -2,7 +2,6 @@
 // 메시지 구성: system(프롬프트 v3.1) → few-shot → 최근 대화 → 사용자 메시지.
 import { Platform } from 'react-native';
 import type { Engine } from './engine';
-import type { Lang } from './i18n';
 import { buildMessages } from './messages';
 import { modelPath } from './model';
 
@@ -29,16 +28,20 @@ export function llmSupported() {
   return Platform.OS === 'android' || Platform.OS === 'ios';
 }
 
-export async function loadLlm(onProgress?: (p: number) => void): Promise<LlamaContext> {
+export async function loadLlm(): Promise<LlamaContext> {
   if (ctx) return ctx;
   if (loading) return loading;
   loading = (async () => {
     const { initLlama } = await import('llama.rn');
     const t0 = Date.now();
-    const c = await initLlama(
-      { model: modelPath(), n_ctx: 4096, n_batch: 512, use_mmap: true, use_mlock: false, n_gpu_layers: 0 },
-      (p) => onProgress?.(p / 100),
-    );
+    const c = await initLlama({
+      model: modelPath(),
+      n_ctx: 4096,
+      n_batch: 512,
+      use_mmap: true,
+      use_mlock: false,
+      n_gpu_layers: 0, // CPU 우선. 실측 후 OpenCL(Adreno) 검토
+    });
     stats.loadMs = Date.now() - t0;
     stats.gpu = c.gpu;
     ctx = c;
