@@ -16,8 +16,19 @@ interface TypeInfo {
 
 const base: Record<Lang, string> = prompts.base;
 export const types: Record<MbtiType, TypeInfo> = prompts.types;
-// 말투 예시 대화 [user, assistant]. LLM 연동 시 system 다음 메시지로 삽입.
+// 말투 예시 대화 [user, assistant]. system 다음 메시지로 삽입.
 export const fewShot: Record<Lang, string[][]> = prompts.fewshot;
+
+// 개인 예시: 그녀가 ♡ 표시한 답장 (최근 2개). 공통 예시 뒤에 붙여, ♡가 바뀔 때만 프롬프트 앞부분이 바뀐다.
+// 답장·판단·기억 돌아보기·예열이 모두 shotsFor()를 써서 캐시 앞부분이 같게 유지됨.
+export const PERSONAL_SHOTS = 2;
+let personal: Partial<Record<Lang, string[][]>> = {};
+export function setPersonalShots(p: Partial<Record<Lang, string[][]>>) {
+  personal = p;
+}
+export function shotsFor(lang: Lang): string[][] {
+  return [...fewShot[lang], ...(personal[lang] ?? []).slice(-PERSONAL_SHOTS)];
+}
 
 // 항상 같은 핵심 system 프롬프트 (상황별 지침은 agent/CognitiveRegulator가 마지막 턴에 주입)
 export function systemPrompt(lang: Lang, type: MbtiType, name = ''): string {

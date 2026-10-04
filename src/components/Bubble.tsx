@@ -1,21 +1,23 @@
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../theme';
 import { keepAll, type Msg } from '../logic';
 import { fmtTime, t, type Lang } from '../i18n';
-import { AvatarIcon } from '../icons';
+import { AvatarIcon, HeartIcon } from '../icons';
 
 interface Props {
   msg: Msg;
   lang: Lang;
   first: boolean;
   showTime: boolean;
+  onLongPress?: (id: string) => void; // 남친 답장 ♡ 토글
 }
 
-export function Bubble({ msg, lang, first, showTime }: Props) {
+export function Bubble({ msg, lang, first, showTime, onLongPress }: Props) {
   const me = msg.sender === 'me';
   const meta = (
     <View style={[styles.meta, me ? styles.metaMe : null]}>
       {me && msg.read && <Text style={styles.read}>{t(lang, 'read')}</Text>}
+      {msg.liked && <HeartIcon size={11} />}
       {showTime && <Text style={styles.time}>{fmtTime(lang, msg.ts)}</Text>}
     </View>
   );
@@ -25,11 +27,16 @@ export function Bubble({ msg, lang, first, showTime }: Props) {
       <View style={styles.col}>
         <View style={[styles.line, me ? styles.lineMe : null]}>
           {me && meta}
-          <View style={[styles.bubble, me ? styles.bMe : styles.bBf]}>
+          <Pressable
+            disabled={me || !onLongPress}
+            onLongPress={() => onLongPress?.(msg.id)}
+            delayLongPress={350}
+            style={[styles.bubble, me ? styles.bMe : styles.bBf]}
+          >
             <Text style={styles.text} lineBreakStrategyIOS="hangul-word">
               {keepAll(msg.text)}
             </Text>
-          </View>
+          </Pressable>
           {!me && meta}
         </View>
       </View>

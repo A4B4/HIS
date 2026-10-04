@@ -12,9 +12,11 @@ import type { Lang } from '../i18n';
 import { stats } from '../llm';
 import { splitIntoBubbles, timeSlot, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
-import { firstTalk, type MbtiType } from '../persona';
+import { firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearFollowups, dueFollowups, followupNote, followupTemplate, markDelivered, nextFollowAt, registerFromMessage } from '../proactive';
-import { loadMsgs, saveMsgs } from '../storage';
+import { loadFavorites, loadMsgs, saveFavorites, saveMsgs } from '../storage';
+import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
+import { styleNote } from '../style';
 import { clearMemory, loadMemory, markAsked, reflectPending } from '../memory/store';
 import { memoryNote, recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
@@ -54,6 +56,7 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
   const busy = useRef(false);
   const answered = useRef<string | undefined>(undefined); // 마지막으로 답한 사용자 메시지 id
   const restored = useRef(false); // 복원 전에는 저장하지 않음 (빈 목록이 기존 대화를 덮어쓰는 것 방지)
+  const favs = useRef<Favorite[]>([]);
 
   const commit = useCallback((next: Msg[]) => {
     msgsRef.current = next;
@@ -128,9 +131,10 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
         const history = msgsRef.current;
         answered.current = lastUserId(history);
         const t0 = Date.now();
-        const memory = memoryNote(recallMemories(await loadMemory(), userText, t0), l);
+        // 판단 블록 뒤에 붙는 맥락: 관련 기억 + 그녀 말투 (위기 땐 runTurn이 제외)
+        const context = [memoryNote(recallMemories(await loadMemory(), userText, t0), l), styleNote(history, l)].filter(Boolean).join('\n');
         // 지각 → 판단 → 실행 (src/agent)
-        const text = await runTurn(eng, history, userText, l, ty, new Date(), true, memory)
+        const text = await runTurn(eng, history, userText, l, ty, new Date(), true, context)
           .then((r) => r.text)
           .catch(async (e) => {
             stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
@@ -149,6 +153,8 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
   useEffect(() => {
     if (!ready) return;
     loadMsgs().then(async (saved) => {
+      favs.current = await loadFavorites();
+      setPersonalShots(shotsByLang(favs.current));
       restored.current = true;
       commit(saved);
       answered.current = lastUserId(saved); // 복원된 대화는 이미 답한 것으로 간주
@@ -213,11 +219,24 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
     registerFromMessage(t, n, l).catch(() => {}); // 일정이면 안부 예약
   };
 
+  // 남친 답장 길게 누르기 → ♡ 토글. ♡ 답장은 개인 예시 대화가 되어 말투가 그녀 취향을 닮아감
+  const toggleLike = (id: string) => {
+    const m = msgsRef.current.find((x) => x.id === id);
+    if (!m || m.sender !== 'bf') return;
+    commit(msgsRef.current.map((x) => (x.id === id ? { ...x, liked: !x.liked } : x)));
+    favs.current = toggleFavorite(favs.current, msgsRef.current, id, opts.current.lang);
+    setPersonalShots(shotsByLang(favs.current));
+    saveFavorites(favs.current);
+  };
+
   const clear = () => {
     commit([]);
     clearFollowups();
-    clearMemory(); // 대화를 지우면 기억도 함께 삭제
+    clearMemory(); // 대화를 지우면 기억·♡ 예시도 함께 삭제
+    favs.current = [];
+    setPersonalShots({});
+    saveFavorites([]);
   };
 
-  return { msgs, typing, send, clear };
+  return { msgs, typing, send, clear, toggleLike };
 }

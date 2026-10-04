@@ -8,6 +8,7 @@ export interface Msg {
   text: string;
   ts: number;
   read?: boolean;
+  liked?: boolean; // 그녀가 길게 눌러 ♡ 표시한 남친 답장
 }
 
 const MAX_BUBBLE = 40; // 한 말풍선 최대 글자 수(대략)
