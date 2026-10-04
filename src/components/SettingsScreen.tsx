@@ -6,6 +6,7 @@ import { MBTI_TYPES, types } from '../persona';
 import type { Settings } from '../storage';
 import { BackIcon, HeartIcon, LockIcon } from '../icons';
 import { ModelSection } from './ModelSection';
+import { BackupSection } from './BackupSection';
 import { llmSupported } from '../llm';
 import type { ModelStatus } from '../model';
 
@@ -17,6 +18,7 @@ interface Props {
   onClearChat: () => void;
   onClose: () => void;
   onModelChanged: (s: ModelStatus) => void;
+  onRestored: () => void; // 백업 복원 후 화면 다시 불러오기
 }
 
 const LANGS: { v: Settings['lang']; label: string }[] = [
@@ -26,7 +28,7 @@ const LANGS: { v: Settings['lang']; label: string }[] = [
   { v: 'ja', label: '日本語' },
 ];
 
-export function SettingsScreen({ settings, lang, defaultName, onChange, onClearChat, onClose, onModelChanged }: Props) {
+export function SettingsScreen({ settings, lang, defaultName, onChange, onClearChat, onClose, onModelChanged, onRestored }: Props) {
   const [confirm, setConfirm] = useState(false);
   const set = (p: Partial<Settings>) => onChange({ ...settings, ...p });
 
@@ -81,6 +83,13 @@ export function SettingsScreen({ settings, lang, defaultName, onChange, onClearC
           <>
             <Text style={styles.section}>{t(lang, 'model')}</Text>
             <ModelSection lang={lang} onChanged={onModelChanged} />
+          </>
+        )}
+
+        {llmSupported() && (
+          <>
+            <Text style={styles.section}>{t(lang, 'backup')}</Text>
+            <BackupSection lang={lang} onRestored={onRestored} />
           </>
         )}
 
