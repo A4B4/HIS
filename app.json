@@ -43,7 +43,8 @@
           "enableOpenCLAndHexagon": true
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "./plugins/withGradleMemory"
     ]
   }
 }
