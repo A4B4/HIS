@@ -5,6 +5,7 @@
 ## 제품
 - 온디바이스 100% AI 공감형(F) 가상 남친 채팅. 타겟 20~30대 여성. 한·영·일.
 - Expo SDK 57 / RN 0.86 / TS. 서버 0, API 비용 $0. 최소 8GB RAM.
+- 기기 전제(사용자 확인): 요즘 폰 RAM 8GB 초과, 저장공간 256GB 이상이 일반적 → 4~5GB 모델 크기는 제약 아님.
 - 성격: F 기본 + F계열 MBTI 8종(ENFJ·ENFP·ESFJ·ESFP·INFJ·INFP·ISFJ·ISFP), 설정에서 선택. 기본 ENFJ.
 - 대화창 원칙: 유저와 AI 둘만의 공간. 헤더=아바타+이름+설정(톱니)만. 말풍선 위 이름 없음. 메타 UI(성격·언어·안내)는 설정 화면으로.
 
@@ -12,7 +13,8 @@
 - `App.tsx` 채팅 화면 + 설정 오버레이(상태 전환, 라우터 미사용)
 - `src/components/SettingsScreen.tsx` 이름·성격 8종·언어(Auto/ko/en/ja)·개인정보 안내·대화 삭제
 - `src/logic.ts` 말풍선 분할 `splitIntoBubbles`, 연타 지연 `burstDelay`, 그룹/시간/날짜 판단, `keepAll`(한글 줄바꿈), `timeSlot`
-- `src/persona.ts` 시스템 프롬프트(lang×type), 선톡 템플릿
+- `src/prompts.json` 시스템 프롬프트 원본(v2, base×lang + 성격 8종). 앱(`persona.ts`)과 오디션(`run.py`)이 공유
+- `src/persona.ts` 프롬프트 조립, 선톡 템플릿
 - `src/engine.ts` 응답 엔진 인터페이스 + 목업(키워드)
 - `src/i18n.ts` 화면 문구 ko/en/ja, 시간·날짜 포맷
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
@@ -36,8 +38,10 @@
 
 - 2026-10-04: 오디션 1차 완료(사용자 PC). 결과 `audition/results/`, 분석 `audition/RESULTS.md`. 1위 Gemma-4-E4B, 2위 Qwen3.5-4B, 2B 탈락. 추천 모델 Qwen3.5-4B → Gemma-4-E4B로 변경(휴대폰 실측 전, 잠정).
 
+- 2026-10-04: 프롬프트 v2. 속마음 읽기 규칙(괜찮아·투정·기념일·질투·좋은 소식·외모), 금지(탓·통제·AI·지어낸 사실), 위기 대응(ko 109 / en 988 / ja 0120-061-338, 출시 전 번호 재확인), 이모지 0~1, 반복 금지, ja 1인칭 俺. s16 위기 시나리오 추가. `audition/check.py` 자동 검사(1차 기준 clean: gemma 2/90, qwen4b 27/90, qwen2b 42/90 — 대부분 이모지 과다). run.py `--types all` 지원.
+
 ## TODO
-1. 오디션 2차: 프롬프트 보완(이모지 제한·반복 금지·질투/기념일 가이드) 후 Gemma vs Qwen4B 재비교, 휴대폰 실측
+1. 오디션 2차: 사용자 PC에서 v2로 gemma4e4b_v2 / qwen4b_v2 실행 → check.py + 열람 비교 → 휴대폰 실측
 2. llama.rn 연동(dev build), 모델 다운로드 화면
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리, LoRA 개인화, 위젯
 4. 앱 이름/브랜드 확정
