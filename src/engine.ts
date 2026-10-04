@@ -33,7 +33,7 @@ const canned: Record<Lang, Record<'sad' | 'tired' | 'happy' | 'default', string[
 const cues: [keyof (typeof canned)['ko'], RegExp][] = [
   ['sad', /속상|서운|슬퍼|울|짜증|화나|sad|upset|cry|hurt|angry|悲し|寂し|泣|ムカ/i],
   ['tired', /피곤|힘들|지쳐|야근|tired|exhausted|long day|疲れ|しんど|残業/i],
-  ['happy', /합격|좋아|신나|대박|기뻐|happy|passed|excited|great|嬉し|やった|合格/i],
+  ['happy', /합격|붙었|좋아|신나|대박|기뻐|happy|passed|excited|great|嬉し|やった|合格/i],
 ];
 
 export const mockEngine: Engine = {

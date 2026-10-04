@@ -16,7 +16,7 @@ const MAX_BUBBLE = 40; // 한 말풍선 최대 글자 수(대략)
 export function splitIntoBubbles(text: string): string[] {
   const parts = text
     .replace(/\r/g, '')
-    .split(/(?<=[.!?…~。！？\n])\s*/u)
+    .split(/(?<=[.!?…~。！？\n])(?![.!?…~。！？])\s*/u) // 연속 문장부호(!!, ?!)는 한 덩어리
     .map((s) => s.trim())
     .filter(Boolean);
   const out: string[] = [];

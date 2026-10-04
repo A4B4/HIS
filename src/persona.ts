@@ -6,7 +6,8 @@ import prompts from './prompts.json';
 export const MBTI_TYPES = ['ENFJ', 'ENFP', 'ESFJ', 'ESFP', 'INFJ', 'INFP', 'ISFJ', 'ISFP'] as const;
 export type MbtiType = (typeof MBTI_TYPES)[number];
 export const DEFAULT_TYPE: MbtiType = 'ENFJ';
-export const PROMPT_VERSION = prompts.version;
+// 이름 미설정 시 언어별 기본 남친 이름
+export const DEFAULT_NAMES: Record<Lang, string> = { ko: '하준', en: 'Ethan', ja: '湊' };
 
 interface TypeInfo {
   tag: Record<Lang, string>; // 설정 화면 한 줄 설명

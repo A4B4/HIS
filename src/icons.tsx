@@ -14,15 +14,6 @@ export const BackIcon = ({ size = 24, color = '#2B2233' }: P) => (
   </Svg>
 );
 
-export const HeartIcon = ({ size = 20, color = '#FF8FB8' }: P) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24">
-    <Path
-      d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 5 6.6 5c2 0 3.5 1.1 4.4 2.6h2C13.9 6.1 15.4 5 17.4 5 20.8 5 23 8.3 21.5 11.8 19.5 16.4 12 21 12 21z"
-      fill={color}
-    />
-  </Svg>
-);
-
 export const LockIcon = ({ size = 12, color = '#9A8FA6' }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M6 11h12v9H6z" stroke={color} strokeWidth={2} strokeLinejoin="round" />

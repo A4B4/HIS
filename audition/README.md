@@ -1,6 +1,6 @@
 # 모델 오디션
 
-후보: Gemma-4-E4B(1차 1위) · Qwen3.5-4B · (Qwen3.5-2B 탈락). 1차 결과: [`RESULTS.md`](RESULTS.md)
+확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 확정 프롬프트: **v3.1**. 경과: [`RESULTS.md`](RESULTS.md)
 
 - 프롬프트 원본: `src/prompts.json` (앱과 공유, 버전 필드 `version`)
 - 시나리오: `scenarios.json` (16개 × ko/en/ja, s16 = 위기 신호)
@@ -17,4 +17,3 @@ python audition\check.py audition\out\gemma4e4b_v2.jsonl audition\out\qwen4b_v2.
 - 중단 후 같은 명령 → 이어서 진행
 - 오류 시 `audition\out\error.log`
 - `check.py`: 이모지 과다, 4줄 초과, AI 언급, 통제 표현, 언어 혼입, 일본어 1인칭(俺 외), 근거 없는 `寂しい`, 위기 대응 누락, 감탄사 첫마디(`bare_opener`), 예시 문장 복사(`fewshot_copy`)
-- `blind.py make` / `blind.py score`: 사람 블라인드 채점(선택)
