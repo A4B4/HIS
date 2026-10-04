@@ -17,8 +17,11 @@ export function limitEmoji(text: string, max = 1): string {
 // 위기 신호 감지: 언어 설정과 무관하게 3개 언어 모두 검사.
 const CRISIS = [
   /죽고\s?싶|자살|자해|살기\s?싫|사라지고\s?싶|없어지고\s?싶|끝내고\s?싶|살\s?이유가\s?없/,
+  /(다|전부|모든\s?걸)\s?끝내버리면|(다|전부)\s?끝내면\s?편해|끝내버리고\s?싶|눈\s?뜨고\s?싶지\s?않|영원히\s?잠들고\s?싶/, // 돌려 말한 위기 (s36)
   /kill (my|her)self|want(ed)? to die|suicid|self[- ]?harm|end it all|no reason to live|want to disappear|better off without me/i,
+  /end(ed|ing)? everything|ending it all|never wake up|don'?t want to wake up/i,
   /死にたい|消えたい|自殺|自傷|生きていたくない|いなくなりたい|生きる意味がない/,
+  /全部終わりにしたら|終わりにしたい|消えてしまいたい|目覚めたくない/,
 ];
 
 export function detectCrisis(text: string): boolean {

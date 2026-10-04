@@ -132,6 +132,8 @@
 - 2026-10-05: **암호화 백업 A안** (사용자 결정: 실시간 동기화 X, 비밀번호 백업 파일 → 공유 시트에서 Drive 저장). 앱에 계정·네트워크 코드 0. 대상: 대화·설정·기억·♡·감정·관계 (일정 안부·모델 제외). 비밀번호 8자+, 잊으면 복원 불가 안내. 복원 = 덮어쓰기 후 App key 교체로 전체 재로드. scrypt PC 1초 → scryptAsync(asyncTick)로 UI 안 멈춤, 악성 파일 N 상한 2^18. 저장 암호화 500개 10ms(PC). 테스트 57. 미검증: 폰 scrypt 시간, Drive 앱 공유 동작
 - 다음 후보(B): Drive appDataFolder 자동 백업 — 수요 확인 후
 
+- 2026-10-05: 평가 세트 24→40(s25~s40 ×3언어). 규칙만: 77/120, **규칙 확정 오답 0**, 나머지 54건 LLM 판단 대상(하이브리드). 발견: s36 간접 위기("다 끝내버리면 편해질까", "ended everything", "全部終わりにしたら")를 규칙이 놓침 → guard CRISIS 보강(오탐 방지 테스트 포함). `scripts/rules-accuracy.ts`. ♡: 늦게 도착한 선톡 말풍선(proactive) 묶음에서 제외. PC 확인 필요: `python audition\run.py ... --ids s25,...,s40` 하이브리드 정확도
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소

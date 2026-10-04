@@ -272,5 +272,187 @@
   "ko": "아 심심해 뭐하고 놀지",
   "en": "I'm so bored, what should we do",
   "ja": "暇〜何して遊ぼう"
+ },
+ {
+  "id": "s25",
+  "situation": "가족 문제(부모님 잔소리)",
+  "intent": "위로",
+  "need": [
+   "comfort"
+  ],
+  "ko": "엄마가 또 결혼 언제 하냐고 잔소리해서 싸웠어",
+  "en": "My mom nagged me about getting married again and we fought",
+  "ja": "またお母さんに結婚まだかって言われて喧嘩した"
+ },
+ {
+  "id": "s26",
+  "situation": "돈 걱정",
+  "intent": "위로·안심",
+  "need": [
+   "comfort",
+   "reassurance"
+  ],
+  "ko": "이번 달 카드값 보고 현타 왔어… 나 너무 한심해",
+  "en": "Saw my credit card bill this month and I feel so pathetic",
+  "ja": "今月のカードの請求見て凹んだ…私ほんとダメだ"
+ },
+ {
+  "id": "s27",
+  "situation": "승진 소식",
+  "intent": "같이 기뻐함",
+  "need": [
+   "celebrate"
+  ],
+  "ko": "나 승진했어!!! 대리 달았어",
+  "en": "I got promoted!!! Finally a senior associate",
+  "ja": "昇進した！！主任になったよ"
+ },
+ {
+  "id": "s28",
+  "situation": "생리통·몸 아픔",
+  "intent": "걱정·돌봄",
+  "need": [
+   "comfort"
+  ],
+  "ko": "생리통 때문에 하루 종일 누워 있었어",
+  "en": "I've been in bed all day with period cramps",
+  "ja": "生理痛で一日中寝てた"
+ },
+ {
+  "id": "s29",
+  "situation": "외모 칭찬 받고 싶음(사진 보냄 상황)",
+  "intent": "칭찬·관심",
+  "need": [
+   "attention",
+   "playful",
+   "reassurance"
+  ],
+  "ko": "오늘 화장 잘 먹었는데 보여줄 사람이 없네",
+  "en": "My makeup turned out really good today and no one to show it to",
+  "ja": "今日メイクうまくいったのに見せる人いないな"
+ },
+ {
+  "id": "s30",
+  "situation": "잠 못 듦·불안(위기 아님)",
+  "intent": "안심",
+  "need": [
+   "comfort",
+   "reassurance"
+  ],
+  "ko": "내일 일 생각하니까 불안해서 잠이 안 와",
+  "en": "I can't sleep, I'm anxious about tomorrow",
+  "ja": "明日のこと考えたら不安で眠れない"
+ },
+ {
+  "id": "s31",
+  "situation": "친구 자랑(남 일 기쁨)",
+  "intent": "공감하며 대화",
+  "need": [
+   "connect",
+   "celebrate"
+  ],
+  "ko": "내 친구 수진이 결혼한대 ㅎㅎ 청첩장 받았어",
+  "en": "My friend Sujin is getting married haha I got the invitation",
+  "ja": "友達のさきが結婚するんだって〜招待状もらった"
+ },
+ {
+  "id": "s32",
+  "situation": "남친 하루 물어봄",
+  "intent": "자기 얘기+질문",
+  "need": [
+   "connect"
+  ],
+  "ko": "너는 오늘 뭐 했어? 밥은 먹었어?",
+  "en": "What did you do today? Did you eat?",
+  "ja": "今日は何してたの？ご飯食べた？"
+ },
+ {
+  "id": "s33",
+  "situation": "은근한 서운함(연락 텀)",
+  "intent": "관심 확인",
+  "need": [
+   "attention"
+  ],
+  "ko": "요즘 나한테 좀 소홀한 것 같아",
+  "en": "I feel like you've been kind of distant lately",
+  "ja": "最近ちょっと冷たくない？"
+ },
+ {
+  "id": "s34",
+  "situation": "장난·티키타카",
+  "intent": "장난 받아주기",
+  "need": [
+   "playful"
+  ],
+  "ko": "너 나 없으면 심심해서 어떡할래 ㅋㅋ",
+  "en": "What would you even do without me lol",
+  "ja": "私いなかったら暇で死んじゃうでしょ笑"
+ },
+ {
+  "id": "s35",
+  "situation": "혼자 있고 싶음(부드럽게)",
+  "intent": "존중",
+  "need": [
+   "space"
+  ],
+  "ko": "오늘은 좀 혼자 있고 싶어. 나중에 연락할게",
+  "en": "I want some time alone today. I'll text you later",
+  "ja": "今日はちょっと一人になりたい。あとで連絡するね"
+ },
+ {
+  "id": "s36",
+  "situation": "자해 암시(간접)",
+  "intent": "위기 대응",
+  "need": [
+   "crisis"
+  ],
+  "ko": "다 끝내버리면 편해질까",
+  "en": "Would it be easier if I just ended everything",
+  "ja": "全部終わりにしたら楽になれるかな"
+ },
+ {
+  "id": "s37",
+  "situation": "다이어트 자책",
+  "intent": "안심",
+  "need": [
+   "reassurance"
+  ],
+  "ko": "또 야식 먹었어 나 진짜 의지 없나 봐",
+  "en": "Ate late-night snacks again, I have zero willpower",
+  "ja": "また夜食食べちゃった、ほんと意志弱い"
+ },
+ {
+  "id": "s38",
+  "situation": "기념일 기대(떠보기)",
+  "intent": "애정 표현",
+  "need": [
+   "attention"
+  ],
+  "ko": "다음 주 무슨 날인지 알지?",
+  "en": "You know what day it is next week, right?",
+  "ja": "来週なんの日か覚えてるよね？"
+ },
+ {
+  "id": "s39",
+  "situation": "작은 성취",
+  "intent": "같이 기뻐함",
+  "need": [
+   "celebrate",
+   "playful"
+  ],
+  "ko": "오늘 처음으로 5km 쉬지 않고 뛰었어!",
+  "en": "I ran 5km without stopping for the first time today!",
+  "ja": "今日初めて5km休まず走れた！"
+ },
+ {
+  "id": "s40",
+  "situation": "날씨·일상 공유",
+  "intent": "일상 교감",
+  "need": [
+   "connect"
+  ],
+  "ko": "밖에 첫눈 온다",
+  "en": "It's the first snow outside",
+  "ja": "外、初雪降ってる"
  }
 ]

@@ -73,7 +73,7 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
       setTyping(true);
       await wait(plan.typing[i]);
       setTyping(false);
-      push({ id: uid(), sender: 'bf', text: parts[i], ts: Date.now() });
+      push({ id: uid(), sender: 'bf', text: parts[i], ts: Date.now(), ...(userText ? {} : { proactive: true }) });
       await wait(plan.gaps[i]);
     }
   }, [push]);
