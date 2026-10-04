@@ -14,7 +14,9 @@ import { splitIntoBubbles, timeSlot, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
 import { firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearFollowups, dueFollowups, followupNote, followupTemplate, markDelivered, nextFollowAt, registerFromMessage } from '../proactive';
-import { loadFavorites, loadMsgs, saveFavorites, saveMsgs } from '../storage';
+import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship } from '../storage';
+import { checkinNote, logTurn, markCheckedIn, moodNote, moodPattern, needsCheckin } from '../mood';
+import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
 import { styleNote } from '../style';
 import { clearMemory, loadMemory, markAsked, reflectPending } from '../memory/store';
@@ -103,19 +105,44 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
   }, [sendBursts]);
 
   // 열린 고리 안부: 전에 말한 결말 안 난 일(싸움·결과 대기·아픔 등)을 먼저 물어봄. 모델이 있을 때만
-  const askOpenThread = useCallback(async (): Promise<boolean> => {
+  // 남친이 먼저 말 걸기 (상황 안내 note로 LLM 생성). 모델이 없으면 하지 않음
+  const speakFirst = useCallback(async (note: string): Promise<boolean> => {
     const { engine: eng, lang: l, type: ty } = opts.current;
     if (eng === mockEngine) return false;
-    const th = threadToAsk(await loadMemory(), Date.now());
-    if (!th) return false;
-    await markAsked(th.id);
     setTyping(true);
-    const raw = await eng.reply(msgsRef.current, l, ty, threadNote(th, l)).catch(() => '');
+    const raw = await eng.reply(msgsRef.current, l, ty, note).catch(() => '');
     setTyping(false);
     if (!raw) return false;
     await sendBursts(finalizeReply('', raw, l));
     return true;
   }, [sendBursts]);
+
+  // 기념일(100일·N주년 등): 그날 처음 열 때 한 번
+  const celebrate = useCallback(async (): Promise<boolean> => {
+    if (opts.current.engine === mockEngine) return false;
+    const loaded = await loadRelationship();
+    const rel = { ...loaded, since: loaded.since ?? msgsRef.current[0]?.ts ?? null }; // 기존 대화가 있으면 첫 메시지 날을 시작일로
+    if (rel.since !== loaded.since) await saveRelationship(rel);
+    const m = rel.since != null ? milestoneToday(rel.since, Date.now()) : null;
+    if (!m || rel.celebrated.includes(milestoneId(m))) return false;
+    await saveRelationship({ ...rel, celebrated: [...rel.celebrated, milestoneId(m)] });
+    return speakFirst(milestoneNote(m, opts.current.lang));
+  }, [speakFirst]);
+
+  // 오래 공백 뒤 먼저 말 걸기: 열린 고리 안부 > 힘들었던 흐름 안부 > (없으면 false → 시간대 선톡)
+  const askOpenThread = useCallback(async (): Promise<boolean> => {
+    if (opts.current.engine === mockEngine) return false;
+    const now = Date.now();
+    const th = threadToAsk(await loadMemory(), now);
+    if (th) {
+      await markAsked(th.id);
+      return speakFirst(threadNote(th, opts.current.lang));
+    }
+    const logs = await loadMood();
+    if (!needsCheckin(logs, now)) return false;
+    await saveMood(markCheckedIn(logs, now));
+    return speakFirst(checkinNote(opts.current.lang));
+  }, [speakFirst]);
 
   // 답하지 않은 사용자 메시지가 남아 있으면 계속 답한다 (답장 중 새로 온 메시지 포함).
   const respond = useCallback(async () => {
@@ -132,10 +159,16 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
         answered.current = lastUserId(history);
         const t0 = Date.now();
         // 판단 블록 뒤에 붙는 맥락: 관련 기억 + 그녀 말투 (위기 땐 runTurn이 제외)
-        const context = [memoryNote(recallMemories(await loadMemory(), userText, t0), l), styleNote(history, l)].filter(Boolean).join('\n');
+        const moodLogs = await loadMood();
+        const context = [memoryNote(recallMemories(await loadMemory(), userText, t0), l), moodNote(moodPattern(moodLogs, t0), l), styleNote(history, l)]
+          .filter(Boolean)
+          .join('\n');
         // 지각 → 판단 → 실행 (src/agent)
         const text = await runTurn(eng, history, userText, l, ty, new Date(), true, context)
-          .then((r) => r.text)
+          .then((r) => {
+            saveMood(logTurn(moodLogs, r.momentum, t0)); // 감정 흐름 기록 (화면엔 표시 안 함)
+            return r.text;
+          })
           .catch(async (e) => {
             stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
             return finalizeReply(userText, await mockEngine.reply(history, l, ty), l);
@@ -159,6 +192,9 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
       commit(saved);
       answered.current = lastUserId(saved); // 복원된 대화는 이미 답한 것으로 간주
       if (await deliverDue()) return respond(); // 일정 안부가 있으면 시간대 선톡 대신
+      busy.current = true;
+      const celebrated = await celebrate().finally(() => (busy.current = false));
+      if (celebrated) return respond();
       const last = saved[saved.length - 1];
       if (last && Date.now() - last.ts <= SILENCE_MS) return;
       busy.current = true;
@@ -167,7 +203,7 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
       busy.current = false;
       respond(); // 선톡 중 보낸 메시지가 있으면 답장
     });
-  }, [ready, sendBursts, respond, commit, deliverDue, askOpenThread]);
+  }, [ready, sendBursts, respond, commit, deliverDue, askOpenThread, celebrate]);
 
   // 기억 돌아보기 (답장 중이면 건너뜀, 돌아보기 중 답장이 오면 llm.ts가 중단시킴)
   const reflect = useCallback(() => {
@@ -217,6 +253,9 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
     respond();
     const { name: n, lang: l } = opts.current;
     registerFromMessage(t, n, l).catch(() => {}); // 일정이면 안부 예약
+    loadRelationship().then((r) => {
+      if (r.since == null) return saveRelationship({ ...r, since: Date.now() }); // 첫 대화 = 1일째
+    });
   };
 
   // 남친 답장 길게 누르기 → ♡ 토글. ♡ 답장은 개인 예시 대화가 되어 말투가 그녀 취향을 닮아감
@@ -232,10 +271,12 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
   const clear = () => {
     commit([]);
     clearFollowups();
-    clearMemory(); // 대화를 지우면 기억·♡ 예시도 함께 삭제
+    clearMemory(); // 대화를 지우면 기억·♡ 예시·감정 기록·기념일도 함께 삭제
     favs.current = [];
     setPersonalShots({});
     saveFavorites([]);
+    saveMood([]);
+    saveRelationship({ since: null, celebrated: [] });
   };
 
   return { msgs, typing, send, clear, toggleLike };

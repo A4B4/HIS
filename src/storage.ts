@@ -4,6 +4,7 @@ import type { Msg } from './logic';
 import { DEFAULT_TYPE, type MbtiType } from './persona';
 import type { Lang } from './i18n';
 import type { Favorite } from './favorites';
+import type { DayLog } from './mood';
 
 const KEY = 'fbf.chat.v1';
 
@@ -35,6 +36,42 @@ export async function loadFavorites(): Promise<Favorite[]> {
 export async function saveFavorites(list: Favorite[]): Promise<void> {
   try {
     await AsyncStorage.setItem(FKEY, JSON.stringify(list));
+  } catch {}
+}
+
+// 감정 흐름 (하루 단위 기록, mood.ts)
+const MKEY = 'fbf.mood.v1';
+export async function loadMood(): Promise<DayLog[]> {
+  try {
+    const raw = await AsyncStorage.getItem(MKEY);
+    return raw ? (JSON.parse(raw) as DayLog[]) : [];
+  } catch {
+    return [];
+  }
+}
+export async function saveMood(logs: DayLog[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(MKEY, JSON.stringify(logs));
+  } catch {}
+}
+
+// 관계 (시작일, 축하한 기념일)
+export interface Relationship {
+  since: number | null;
+  celebrated: string[]; // milestoneId
+}
+const RKEY = 'fbf.rel.v1';
+export async function loadRelationship(): Promise<Relationship> {
+  try {
+    const raw = await AsyncStorage.getItem(RKEY);
+    return raw ? { since: null, celebrated: [], ...JSON.parse(raw) } : { since: null, celebrated: [] };
+  } catch {
+    return { since: null, celebrated: [] };
+  }
+}
+export async function saveRelationship(r: Relationship): Promise<void> {
+  try {
+    await AsyncStorage.setItem(RKEY, JSON.stringify(r));
   } catch {}
 }
 
