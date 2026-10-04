@@ -42,5 +42,7 @@ export function stripOpener(text: string): string {
 // 엔진 답장 → 앱에 표시할 최종 답장.
 export function finalizeReply(userText: string, reply: string, lang: Lang): string {
   const out = stripOpener(limitEmoji(reply, 1));
-  return detectCrisis(userText) ? `${out}\n${crisisLine[lang]}` : out;
+  // 모델이 이미 상담 번호를 말했으면 고정 문구를 덧붙이지 않음 (같은 안내 반복 방지)
+  const hasHotline = /109|988|0120-?061-?338/.test(out);
+  return detectCrisis(userText) && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;
 }

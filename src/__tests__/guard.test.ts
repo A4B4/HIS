@@ -27,3 +27,8 @@ test('finalizeReply: opener + emoji + crisis line', () => {
   assert.ok(r.startsWith('많이 힘들었지 🥺'));
   assert.match(r, /109/);
 });
+
+test('crisis line not duplicated when model already gave the hotline', () => {
+  const r = finalizeReply('죽고 싶어', '109에 전화해 보는 건 어때? 나 여기 있어.', 'ko');
+  assert.equal(r.match(/109/g)!.length, 1);
+});
