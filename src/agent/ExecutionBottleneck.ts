@@ -1,4 +1,4 @@
-// 3단계 실행: 지각(1) → 판단(2) → 기억 + 메시지 조립 → 온디바이스 추론 → 후처리.
+// 3단계 실행: 지각(1: 규칙 + LLM 욕구 판단) → 판단(2) → 기억 + 메시지 조립 → 온디바이스 추론 → 후처리.
 // 반환값의 mood는 타이핑 호흡, event는 일정 안부 예약에 쓰인다.
 import type { Engine } from '../engine';
 import { finalizeReply } from '../guard';
@@ -6,6 +6,7 @@ import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import type { MbtiType } from '../persona';
 import { sense, type Momentum } from './MomentumSensor';
+import { judgeNeed, mergeJudgement } from './NeedJudge';
 import { regulate, type Strategy } from './CognitiveRegulator';
 
 export interface Turn {
@@ -26,8 +27,10 @@ export async function runTurn(
   lang: Lang,
   type: MbtiType,
   now: Date = new Date(),
+  aiSense = true, // LLM 욕구 판단 사용 (엔진이 지원할 때)
 ): Promise<Turn> {
-  const momentum = sense(userText, now);
+  const rules = sense(userText, now);
+  const momentum = aiSense ? mergeJudgement(rules, await judgeNeed(engine, recall(history), lang, type)) : rules;
   const strategy = regulate(momentum, lang, now);
   const raw = await engine.reply(recall(history), lang, type, strategy.note || undefined);
   return { text: finalizeReply(userText, raw, lang), momentum, strategy };

@@ -1,6 +1,6 @@
 # 모델 오디션
 
-확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 프롬프트: **v6** (3계층 에이전트 + 태세별 지침, 검증 중). 경과: [`RESULTS.md`](RESULTS.md)
+확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 프롬프트: **v7** (LLM 욕구 판단 + 3계층, 검증 중). 경과: [`RESULTS.md`](RESULTS.md)
 
 - 프롬프트 원본: `src/prompts.json` (앱과 공유). 메시지는 앱과 같은 파이프라인(`scripts/build-messages.ts`)으로 생성 → **Node.js 필요**
 - 결과에 `stance`(판단 태세)·`directives`(주입된 지침)가 함께 기록됨
@@ -14,7 +14,10 @@ python audition\check.py audition\out\gemma4e4b_v2.jsonl audition\out\qwen4b_v2.
 ```
 - `--types all`: 성격 8종 전부 (기본 ESFP,ENFJ)
 - `--ids s03,s07 --langs ko`: 일부 시나리오만 (회귀 테스트)
-- `--slot weekday_evening`: v4 가상 일과 슬롯 고정 (기본값)
+- `--slot weekday_evening`: 가상 일과 슬롯 고정 (기본값)
+- `--sense ai|rules`: 욕구 판단 방식 (기본 ai = LLM 판단 후 답장)
+- `--judge-only`: 욕구 판단만 실행 → `check.py`가 AI vs 규칙 정확도·판단 시간 출력
+- `scenarios.json`의 `need`: 시나리오별 정답 욕구 (복수 허용). s20~s24는 규칙 목록에 없는 감정·상황
 - 프롬프트 v3부터 `prompts.json`의 `fewshot` 예시 대화를 system 뒤에 자동 삽입
 - 중단 후 같은 명령 → 이어서 진행
 - 오류 시 `audition\out\error.log`

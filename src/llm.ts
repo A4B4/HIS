@@ -14,6 +14,8 @@ export interface LlmStats {
   tokPerSec?: number; // 생성 속도
   predicted?: number;
   gpu?: boolean;
+  judgeMs?: number; // LLM 욕구 판단 시간
+  lastNeed?: string; // 마지막 판단 (설정 화면 표시용)
   lastError?: string;
 }
 
@@ -81,6 +83,21 @@ export function createLlamaEngine(name: () => string): Engine {
         predicted: t.predicted_n,
       });
       return res.text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    },
+    async judge(history, lang, type, instruction, schema) {
+      const c = await loadLlm();
+      const t0 = Date.now();
+      const res = await c.completion({
+        messages: buildMessages(history, lang, type, name(), instruction),
+        n_predict: 80,
+        temperature: 0.2,
+        stop: STOP,
+        enable_thinking: false,
+        response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
+      });
+      stats.judgeMs = Date.now() - t0;
+      stats.lastNeed = res.text;
+      return res.text;
     },
   };
 }

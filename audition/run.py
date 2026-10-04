@@ -1,5 +1,7 @@
 """모델 오디션 실행: 시나리오 × ko/en/ja × 성격(기본 ESFP/ENFJ).
-사용: python audition/run.py --model audition/models/X.gguf --name gemma_v5 [--types all] [--ids s01,s02] [--langs ko]
+사용: python audition/run.py --model audition/models/X.gguf --name gemma_v7 [--types all] [--ids s01,s02] [--langs ko]
+      [--sense ai|rules]  욕구 판단 방식 (기본 ai: LLM 판단, rules: 규칙만)
+      [--judge-only]      욕구 판단만 실행 (답장 생성 없이 정확도·시간 측정)
 출력: out/<name>.jsonl
 
 LLM 입력 메시지는 앱과 같은 3계층 파이프라인(scripts/build-messages.ts)으로 만든다 → Node.js 필요.
@@ -23,11 +25,11 @@ SLOT_TIME = {
 }
 
 
-def build_messages(cases, slot):
-    """앱 파이프라인으로 메시지 생성 (지각 → 판단 → 조립)."""
+def build_messages(cases, slot, phase="reply"):
+    """앱 파이프라인으로 메시지 생성 (sense: 욕구 판단용 / reply: 지각 → 판단 → 조립)."""
     npx = "npx.cmd" if sys.platform == "win32" else "npx"
     r = subprocess.run(
-        [npx, "--yes", "tsx", "scripts/build-messages.ts", "--now", SLOT_TIME[slot]],
+        [npx, "--yes", "tsx", "scripts/build-messages.ts", "--phase", phase, "--now", SLOT_TIME[slot]],
         input=json.dumps(cases, ensure_ascii=False).encode("utf-8"),
         capture_output=True, cwd=ROOT,
     )
@@ -47,6 +49,8 @@ def main():
     ap.add_argument("--ids", default="", help="시나리오 id 쉼표 구분 (회귀 테스트용, 비우면 전체)")
     ap.add_argument("--langs", default="ko,en,ja")
     ap.add_argument("--slot", default="weekday_evening", choices=list(SLOT_TIME), help="가상 일과 슬롯")
+    ap.add_argument("--sense", default="ai", choices=["ai", "rules"], help="욕구 판단: ai(LLM) / rules(규칙)")
+    ap.add_argument("--judge-only", action="store_true", help="욕구 판단만 (답장 생성 안 함)")
     a = ap.parse_args()
     types = TYPES if a.types == "all" else a.types.split(",")
     langs = a.langs.split(",")
@@ -67,31 +71,64 @@ def main():
     if not todo:
         return
 
-    print("building prompts (app pipeline) ...", flush=True)
-    built = build_messages(
-        [{"key": f"{s['id']}|{l}|{t}", "text": s[l], "lang": l, "type": t} for s, l, t in todo], a.slot
-    )
-
-    from llama_cpp import Llama  # 메시지 생성이 실패하면 모델을 불러오지 않음
+    from llama_cpp import Llama
     print(f"loading {a.model} ...", flush=True)
     llm = Llama(model_path=a.model, n_ctx=a.ctx, n_threads=a.threads, verbose=a.verbose)
     print("loaded", flush=True)
 
+    keys = [f"{s['id']}|{l}|{t}" for s, l, t in todo]
+    base_cases = [{"key": k, "text": s[l], "lang": l, "type": t} for k, (s, l, t) in zip(keys, todo)]
+
+    # 1단계(LLM): 욕구 판단 — 앱과 같은 메시지 + 판단 지시, JSON 스키마 강제
+    judged = {}
+    if a.sense == "ai" or a.judge_only:
+        print("judging needs (LLM) ...", flush=True)
+        sense_in = build_messages(base_cases, a.slot, "sense")
+        for k in keys:
+            b = sense_in[k]
+            t0 = time.time()
+            r = llm.create_chat_completion(messages=b["messages"], max_tokens=80, temperature=0.2,
+                                           response_format={"type": "json_object", "schema": b["schema"]})
+            judged[k] = {"raw": r["choices"][0]["message"]["content"], "ms": int((time.time() - t0) * 1000),
+                         "rules_need": b["rulesNeed"]}
+            print("  judge", k, judged[k]["ms"], "ms", judged[k]["raw"][:80].replace("\n", " "), flush=True)
+
+    if a.judge_only:
+        with out.open("a", encoding="utf-8") as f:
+            for k, (s, lang, typ) in zip(keys, todo):
+                j = judged[k]
+                try:
+                    need = json.loads(j["raw"]).get("need")
+                except Exception:
+                    need = None
+                rec = {"id": s["id"], "lang": lang, "type": typ, "model": a.name, "prompt": PROMPTS["version"],
+                       "expected": s.get("need", []), "need_ai": need, "need_rules": j["rules_need"],
+                       "judge_raw": j["raw"], "judge_ms": j["ms"]}
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        return
+
+    print("building prompts (app pipeline) ...", flush=True)
+    built = build_messages([dict(c, judgement=judged[c["key"]]["raw"]) if c["key"] in judged else c for c in base_cases],
+                           a.slot, "reply")
+
     with out.open("a", encoding="utf-8") as f:
-        for s, lang, typ in todo:
-            b = built[f"{s['id']}|{lang}|{typ}"]
+        for k, (s, lang, typ) in zip(keys, todo):
+            b = built[k]
             t0 = time.time()
             r = llm.create_chat_completion(messages=b["messages"], max_tokens=512, temperature=0.7, top_p=0.9)
             # thinking 모델 대비: <think> 블록 제거. 앱 후처리(guard) 적용 전 원본을 저장
             text = re.sub(r"<think>.*?</think>", "", r["choices"][0]["message"]["content"], flags=re.S).strip()
             toks = r["usage"]["completion_tokens"]
             dt = time.time() - t0
+            j = judged.get(k, {})
             rec = {"id": s["id"], "lang": lang, "type": typ, "model": a.name, "prompt": PROMPTS["version"],
+                   "expected": s.get("need", []), "need": b["need"], "need_source": b["source"],
+                   "need_rules": j.get("rules_need"), "feeling": b["feeling"], "judge_ms": j.get("ms"),
                    "stance": b["stance"], "directives": b["directives"],
                    "reply": text, "tok_s": round(toks / dt, 1)}
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
-            print(s["id"], lang, typ, b["stance"], f"{rec['tok_s']}t/s", text[:60].replace("\n", " "), flush=True)
+            print(s["id"], lang, typ, b["need"], f"{rec['tok_s']}t/s", text[:60].replace("\n", " "), flush=True)
 
 
 if __name__ == "__main__":
