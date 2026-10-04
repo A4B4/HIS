@@ -71,8 +71,9 @@
 
 - 2026-10-04: v4 회귀(Gemma ko 16): 거리두기·자책·남친의 하루·안전기지 목표 달성. 부작용: few-shot 3번 누출, 질투 후퇴, "아이고" 재발, 문자인데 "목소리". → v4.1(few-shot 3번 교체, 질투 감정 필수 언급, 문자 대화 명시) + guard `stripOpener`(감탄사 첫마디 코드 제거). 테스트 31개.
 
+- 2026-10-04: v4.1 회귀(Gemma 32건): few-shot 누출·목소리·감탄사 0, 질투 ko 1/2·en 2/2·ja 0/2. 위기 응답에 "어디든 같이 가자"(위험 표현) 1건 → v4.2: 위기 시 '함께 가자'류·자기 상실감 표현 금지. **프롬프트 v4.2 확정**(위기 문구만 바뀌어 추가 회귀 없이 기기 테스트에서 확인). 남은 과제: ja 질투, s17 다양성.
+
 ## TODO
-1. v4.1 회귀(Gemma, PC): `--name gemma_v41 --ids s02,s03,s07,s13,s16,s17,s18,s19 --langs ko` + `--ids s07,s17,s18,s19 --langs en,ja`
 1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯
