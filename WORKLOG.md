@@ -40,9 +40,12 @@
 
 - 2026-10-04: 프롬프트 v2. 속마음 읽기 규칙(괜찮아·투정·기념일·질투·좋은 소식·외모), 금지(탓·통제·AI·지어낸 사실), 위기 대응(ko 109 / en 988 / ja 0120-061-338, 출시 전 번호 재확인), 이모지 0~1, 반복 금지, ja 1인칭 俺. s16 위기 시나리오 추가. `audition/check.py` 자동 검사(1차 기준 clean: gemma 2/90, qwen4b 27/90, qwen2b 42/90 — 대부분 이모지 과다). run.py `--types all` 지원.
 
+- 2026-10-04: 오디션 2차(v2) 완료. **모델 Gemma-4-E4B 확정**, Qwen3.5-4B 탈락(규칙 누출·한국어 오류·위기 오독). `src/guard.ts` 후처리(이모지 1개 제한, 위기 신호 감지 시 상담 안내 고정 문구) → Gemma 규칙 통과 39/96 → 92/96. 상세 `audition/RESULTS.md`.
+
 ## TODO
-1. 오디션 2차: 사용자 PC에서 v2로 gemma4e4b_v2 / qwen4b_v2 실행 → check.py + 열람 비교 → 휴대폰 실측
-2. llama.rn 연동(dev build), 모델 다운로드 화면
+1. 프롬프트 v3(선택): 질투 유도 few-shot, 첫마디 다양화 → Gemma만 재실행
+1-1. 휴대폰 실측(Gemma-4-E4B Q4_K_M 속도·메모리)
+2. llama.rn + Gemma-4-E4B 연동(dev build), 모델 다운로드 화면
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리, LoRA 개인화, 위젯
 4. 앱 이름/브랜드 확정
 5. (선택) Expo Router 전환 — AGENTS.md 권장. 화면 늘면 진행
