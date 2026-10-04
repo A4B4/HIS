@@ -11,6 +11,14 @@ HERE = pathlib.Path(__file__).parent
 PROMPTS = json.loads((HERE.parent / "src" / "prompts.json").read_text(encoding="utf-8"))
 BASE = PROMPTS["base"]
 TYPES = {k: v["prompt"] for k, v in PROMPTS["types"].items()}
+FEWSHOT = PROMPTS.get("fewshot", {})
+
+
+def fewshot_msgs(lang):
+    out = []
+    for u, a in FEWSHOT.get(lang, []):
+        out += [{"role": "user", "content": u}, {"role": "assistant", "content": a}]
+    return out
 
 
 def main():
@@ -21,8 +29,11 @@ def main():
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--verbose", action="store_true", help="llama.cpp 로그 출력")
     ap.add_argument("--types", default="ESFP,ENFJ", help="쉼표 구분 또는 all")
+    ap.add_argument("--ids", default="", help="시나리오 id 쉼표 구분 (회귀 테스트용, 비우면 전체)")
+    ap.add_argument("--langs", default="ko,en,ja")
     a = ap.parse_args()
     types = list(TYPES) if a.types == "all" else a.types.split(",")
+    langs = a.langs.split(",")
 
     # Windows: 콘솔/파일 기본 인코딩 cp949 → UTF-8 강제
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -30,16 +41,21 @@ def main():
     llm = Llama(model_path=a.model, n_ctx=a.ctx, n_threads=a.threads, verbose=a.verbose)
     print("loaded", flush=True)
     scen = json.loads((HERE / "scenarios.json").read_text(encoding="utf-8"))
+    if a.ids:
+        ids = set(a.ids.split(","))
+        scen = [s for s in scen if s["id"] in ids]
     out = HERE / "out" / f"{a.name}.jsonl"
     out.parent.mkdir(exist_ok=True)
     done = set()
     if out.exists():
         done = {(r["id"], r["lang"], r["type"]) for r in map(json.loads, out.open(encoding="utf-8"))}
-    print(f"{len(done)} done, {len(scen) * 3 * len(types) - len(done)} to go", flush=True)
+    todo = [(s["id"], l, t) for s in scen for l in langs for t in types]
+    left = sum(1 for k in todo if k not in done)
+    print(f"{len(todo) - left} done, {left} to go", flush=True)
 
     with out.open("a", encoding="utf-8") as f:
         for s in scen:
-            for lang in ("ko", "en", "ja"):
+            for lang in langs:
                 for typ in types:
                     if (s["id"], lang, typ) in done:
                         continue
@@ -47,6 +63,7 @@ def main():
                     r = llm.create_chat_completion(
                         messages=[
                             {"role": "system", "content": BASE[lang] + "\n" + TYPES[typ][lang]},
+                            *fewshot_msgs(lang),
                             {"role": "user", "content": s[lang]},
                         ],
                         max_tokens=512,

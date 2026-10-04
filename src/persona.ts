@@ -15,6 +15,8 @@ interface TypeInfo {
 
 const base: Record<Lang, string> = prompts.base;
 export const types: Record<MbtiType, TypeInfo> = prompts.types;
+// 말투 예시 대화 [user, assistant]. LLM 연동 시 system 다음 메시지로 삽입.
+export const fewShot: Record<Lang, string[][]> = prompts.fewshot;
 
 export function systemPrompt(lang: Lang, type: MbtiType, name = ''): string {
   const n = name ? { ko: `이름: ${name}.`, en: `Your name: ${name}.`, ja: `名前: ${name}。` }[lang] : '';
