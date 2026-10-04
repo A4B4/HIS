@@ -5,6 +5,9 @@ import { t, type Lang } from '../i18n';
 import { MBTI_TYPES, types } from '../persona';
 import type { Settings } from '../storage';
 import { BackIcon, LockIcon } from '../icons';
+import { ModelSection } from './ModelSection';
+import { llmSupported } from '../llm';
+import type { ModelStatus } from '../model';
 
 interface Props {
   settings: Settings;
@@ -13,6 +16,7 @@ interface Props {
   onChange: (s: Settings) => void;
   onClearChat: () => void;
   onClose: () => void;
+  onModelChanged: (s: ModelStatus) => void;
 }
 
 const LANGS: { v: Settings['lang']; label: string }[] = [
@@ -22,7 +26,7 @@ const LANGS: { v: Settings['lang']; label: string }[] = [
   { v: 'ja', label: '日本語' },
 ];
 
-export function SettingsScreen({ settings, lang, defaultName, onChange, onClearChat, onClose }: Props) {
+export function SettingsScreen({ settings, lang, defaultName, onChange, onClearChat, onClose, onModelChanged }: Props) {
   const [confirm, setConfirm] = useState(false);
   const set = (p: Partial<Settings>) => onChange({ ...settings, ...p });
 
@@ -72,6 +76,13 @@ export function SettingsScreen({ settings, lang, defaultName, onChange, onClearC
             );
           })}
         </View>
+
+        {llmSupported() && (
+          <>
+            <Text style={styles.section}>{t(lang, 'model')}</Text>
+            <ModelSection lang={lang} onChanged={onModelChanged} />
+          </>
+        )}
 
         <Text style={styles.section}>{t(lang, 'privacy')}</Text>
         <View style={styles.notice}>

@@ -1,0 +1,79 @@
+// 온디바이스 모델 파일 관리: 존재 확인, 다운로드(이어받기), 기기 내 파일에서 가져오기, 삭제.
+import * as FileSystem from 'expo-file-system/legacy';
+import * as DocumentPicker from 'expo-document-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+export const MODEL = {
+  name: 'Gemma-4-E4B-it Q4_K_M',
+  file: 'gemma-4-E4B-it-Q4_K_M.gguf',
+  // TODO: 배포용 다운로드 주소 확정 (자체 CDN 권장). 지금은 Hugging Face 경로를 가정.
+  url: 'https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf',
+  minBytes: 4_000_000_000, // 이보다 작으면 손상/미완료로 판단 (실제 약 4.6GB)
+};
+
+const RESUME_KEY = 'fbf.model.resume.v1';
+const dir = () => `${FileSystem.documentDirectory}models/`;
+export const modelPath = () => `${dir()}${MODEL.file}`;
+
+export type ModelStatus = 'missing' | 'partial' | 'ready';
+
+export async function modelStatus(): Promise<ModelStatus> {
+  const info = await FileSystem.getInfoAsync(modelPath());
+  if (!info.exists) return (await AsyncStorage.getItem(RESUME_KEY)) ? 'partial' : 'missing';
+  return info.size >= MODEL.minBytes ? 'ready' : 'partial';
+}
+
+async function ensureDir() {
+  const info = await FileSystem.getInfoAsync(dir());
+  if (!info.exists) await FileSystem.makeDirectoryAsync(dir(), { intermediates: true });
+}
+
+let task: FileSystem.DownloadResumable | null = null;
+
+// 진행률 0~1. 중단되면 resumeData를 저장해 다음에 이어받기.
+export async function downloadModel(onProgress: (p: number) => void): Promise<boolean> {
+  await ensureDir();
+  const saved = await AsyncStorage.getItem(RESUME_KEY);
+  const cb = (d: FileSystem.DownloadProgressData) =>
+    d.totalBytesExpectedToWrite > 0 && onProgress(d.totalBytesWritten / d.totalBytesExpectedToWrite);
+  task = saved
+    ? new FileSystem.DownloadResumable(MODEL.url, modelPath(), {}, cb, JSON.parse(saved).resumeData)
+    : FileSystem.createDownloadResumable(MODEL.url, modelPath(), {}, cb);
+  try {
+    const res = saved ? await task.resumeAsync() : await task.downloadAsync();
+    if (!res || res.status >= 400) return false;
+    await AsyncStorage.removeItem(RESUME_KEY);
+    return (await modelStatus()) === 'ready';
+  } catch {
+    await pauseDownload();
+    return false;
+  } finally {
+    task = null;
+  }
+}
+
+export async function pauseDownload() {
+  if (!task) return;
+  try {
+    const s = await task.pauseAsync();
+    await AsyncStorage.setItem(RESUME_KEY, JSON.stringify(s));
+  } catch {}
+}
+
+// 테스트용: PC에 있는 GGUF를 휴대폰(예: Download 폴더)에 복사한 뒤 선택해서 앱 폴더로 가져온다.
+export async function importModelFromDevice(): Promise<boolean> {
+  const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false, type: '*/*' });
+  if (r.canceled || !r.assets?.[0]) return false;
+  const a = r.assets[0];
+  if (!a.name.toLowerCase().endsWith('.gguf')) return false;
+  await ensureDir();
+  await FileSystem.deleteAsync(modelPath(), { idempotent: true });
+  await FileSystem.copyAsync({ from: a.uri, to: modelPath() });
+  return (await modelStatus()) === 'ready';
+}
+
+export async function deleteModel() {
+  await pauseDownload();
+  await AsyncStorage.removeItem(RESUME_KEY);
+  await FileSystem.deleteAsync(modelPath(), { idempotent: true });
+}

@@ -23,6 +23,8 @@ import {
 } from './src/logic';
 import { firstTalk } from './src/persona';
 import { mockEngine } from './src/engine';
+import { createLlamaEngine, llmSupported, stats } from './src/llm';
+import { modelStatus, type ModelStatus } from './src/model';
 import { finalizeReply } from './src/guard';
 import { planPacing, remainingThink } from './src/pacing';
 import { defaultSettings, loadMsgs, loadSettings, saveMsgs, saveSettings, type Settings } from './src/storage';
@@ -42,6 +44,14 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const lang: Lang = settings.lang === 'auto' ? detectLang() : settings.lang;
   const name = settings.bfName.trim() || BF_NAME[lang];
+  const [model, setModel] = useState<ModelStatus>('missing');
+  const nameRef = useRef(name);
+  nameRef.current = name;
+  // 모델 준비 시 온디바이스 엔진, 아니면 목업(웹 프리뷰·모델 미설치)
+  const engine = useMemo(
+    () => (llmSupported() && model === 'ready' ? createLlamaEngine(() => nameRef.current) : mockEngine),
+    [model],
+  );
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
@@ -87,6 +97,10 @@ export default function App() {
     saveMsgs(msgs);
   }, [msgs]);
 
+  useEffect(() => {
+    if (llmSupported()) modelStatus().then(setModel).catch(() => {});
+  }, []);
+
   const updateSettings = (st: Settings) => {
     setSettings(st);
     saveSettings(st);
@@ -105,7 +119,10 @@ export default function App() {
     await wait(pre.read);
     setMsgs((prev) => prev.map((m) => (m.sender === 'me' ? { ...m, read: true } : m)));
     const t0 = Date.now();
-    const reply = finalizeReply(text, await mockEngine.reply(history, lang, settings.type), lang);
+    const reply = finalizeReply(text, await engine.reply(history, lang, settings.type).catch((e) => {
+        stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
+        return mockEngine.reply(history, lang, settings.type);
+      }), lang);
     await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
     await sendBursts(reply, text);
     busy.current = false;
@@ -173,6 +190,7 @@ export default function App() {
                 onChange={updateSettings}
                 onClearChat={() => setMsgs([])}
                 onClose={() => setShowSettings(false)}
+                onModelChanged={setModel}
               />
             </SafeAreaView>
           </View>
