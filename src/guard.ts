@@ -32,8 +32,15 @@ export const crisisLine: Record<Lang, string> = {
   ja: '一人で抱えないでほしい。今つらいなら、いのちSOS（0120-061-338）に一緒に連絡してみよう。俺はずっとここにいるから',
 };
 
+// 감탄사 첫마디 제거 ("아이고... 속상했겠다" → "속상했겠다"). 프롬프트로 금지해도 반복돼서 코드로 강제.
+const OPENER = /^\s*(어떡해|헐|아이고|어휴|Oh no|Aww+|Omg|えっ|えー|マジで)[\s.…,!~ㅠㅜ、。！]*/i;
+export function stripOpener(text: string): string {
+  const rest = text.replace(OPENER, '');
+  return rest.trim() ? rest : text;
+}
+
 // 엔진 답장 → 앱에 표시할 최종 답장.
 export function finalizeReply(userText: string, reply: string, lang: Lang): string {
-  const out = limitEmoji(reply, 1);
+  const out = stripOpener(limitEmoji(reply, 1));
   return detectCrisis(userText) ? `${out}\n${crisisLine[lang]}` : out;
 }

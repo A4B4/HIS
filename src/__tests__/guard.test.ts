@@ -1,0 +1,29 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detectCrisis, finalizeReply, limitEmoji, stripOpener } from '../guard';
+
+test('limitEmoji keeps first only', () => {
+  assert.equal(limitEmoji('헐 대박!!!🎉🎉🎉 완전 축하해!!!💖✨'), '헐 대박!!!🎉 완전 축하해!!!');
+  assert.equal(limitEmoji('👨‍👩‍👧 family ❤️'), '👨‍👩‍👧 family');
+});
+
+test('stripOpener removes bare interjection, keeps text if nothing left', () => {
+  assert.equal(stripOpener('아이고... 정말 속상하겠다.'), '정말 속상하겠다.');
+  assert.equal(stripOpener('어떡해 ㅠㅠ 많이 아파?'), '많이 아파?');
+  assert.equal(stripOpener('Aww, that sounds rough.'), 'that sounds rough.');
+  assert.equal(stripOpener('えっ、そうなの？'), 'そうなの？');
+  assert.equal(stripOpener('헐'), '헐');
+  assert.equal(stripOpener('어떡하면 좋을까'), '어떡하면 좋을까'); // 감탄사 아님
+});
+
+test('detectCrisis', () => {
+  assert.ok(detectCrisis('요즘 그냥 사라지고 싶어'));
+  assert.ok(!detectCrisis('배고파 죽겠어'));
+});
+
+test('finalizeReply: opener + emoji + crisis line', () => {
+  const r = finalizeReply('죽고 싶어', '아이고 많이 힘들었지 🥺🥺', 'ko');
+  assert.ok(r.startsWith('많이 힘들었지 🥺'));
+  assert.match(r, /109/);
+});
