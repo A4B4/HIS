@@ -32,6 +32,7 @@
 - `src/storage.ts` 대화+설정(`fbf.settings.v1`) → `src/kv.ts`(문서 폴더 JSON 파일, 웹 localStorage) (암호화 TODO)
 - `src/memory/` 장기 기억(P1): logic.ts 순수(합치기·꺼내기·열린 고리·메모 블록), reflect.ts 추출 프롬프트·파싱(답장과 prefix 공유), store.ts kv 저장 + reflectPending, background.ts expo-background-task 유휴 정리(6h+)
 - `src/style.ts` 말투 맞추기(그녀 최근 40개 통계: 길이·ㅋㅋ·ㅠㅠ·이모지 → 특징 한 줄) · `src/favorites.ts` ♡ 답장 → 개인 예시 [그녀 묶음, 남친 묶음], `persona.shotsFor()` = 공통 few-shot + 개인 최근 2개
+- `src/mood.ts` 감정 흐름(하루 단위 total/heavy/crisis, 60일) → 패턴(최근 위기·3일 연속 힘듦·밝아짐·요일) 한 줄 + 먼저 안부 판단 · `src/relationship.ts` 기념일(한국식 1일째, 100/200/300/500/1000일 + N주년)
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -119,10 +120,16 @@
   - prompts v7.4 `style`. 대화 삭제 = 기억·♡ 삭제. 테스트 51. 웹에서 길게 누르기·저장 확인
   - 미검증: ♡ 예시가 답장 품질에 주는 효과(기기·오디션), 개인 예시 복사 위험
 
+- 2026-10-05: **P3 감정 흐름 + 관계 기념일** (규칙, 온디바이스, 대화창 노출 0).
+  - 턴마다 runTurn.momentum(need·risk) → `fbf.mood.v1` 하루 기록. 패턴 있으면 판단 블록에 한 줄(context = 기억 → 흐름 → 말투, 위기 제외)
+  - 선톡 우선순위: 일정 안부 > 기념일(그날 첫 실행 1회, 공백 무관) > [3h+ 공백] 열린 고리 > 힘든 흐름 안부(최근 3일 위기 or 2일 연속 힘듦, 하루 1회) > 시간대 선톡. 먼저 말 걸기 = speakFirst(note), 목업이면 생략
+  - 시작일 `fbf.rel.v1`: 첫 메시지 시각(기존 대화는 첫 저장 메시지로 보정). 대화 삭제 = 기록·기념일 초기화
+  - prompts v7.5: mood_label/mood_notes/weekdays/mood_checkin/milestone_note/labels/year. 테스트 55
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
-3. 암호화 저장(SQLCipher + secure-store), 감정 이력 케어(P3), 임베딩 검색(P4), 위젯
+3. 암호화 저장(SQLCipher + secure-store), 임베딩 검색(P4), 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
 3-2. 모델 다운로드 SHA-256 검증(손상·변조 시 재다운로드)
 3-3. 앱 무결성 로컬 모듈(서명 인증서 확인, soft-fail) — 첫 기기 빌드 성공 후
