@@ -17,6 +17,10 @@
 - `src/persona.ts` 프롬프트 조립, 선톡 템플릿
 - `src/engine.ts` 응답 엔진 인터페이스 + 목업(키워드)
 - `src/i18n.ts` 화면 문구 ko/en/ja, 시간·날짜 포맷
+- `src/chatimport.ts` 대화 내보내기(.txt) 로컬 파서: 카카오톡 Android/iOS/PC·LINE 감지, 정화(방향 조작·제로폭·제어문자), 개인정보 마스킹(전화·이메일·링크·주민·카드·계좌·실명→별칭), 최근 60개 제한, 프롬프트 주입 방지 인용 블록
+- `src/pacing.ts` 타이핑 호흡: 분위기 분류(crisis/heavy/excited/light/neutral) → 읽음·고민·타이핑·간격 계산, LLM 생성 시간은 고민 시간에서 차감
+- `src/guard.ts` 출력 후처리(이모지 1개, 위기 안내)
+- `src/__tests__/` node:test (`npm test`)
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
 - `src/components/` Bubble, Typing, DateDivider · `src/icons.tsx` SVG
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
@@ -48,9 +52,13 @@
 
 - 2026-10-04: v3.1 회귀(Gemma ko 14건): 복사·누출·독점·호칭 반복 모두 0. 감탄사 첫마디 1. **프롬프트 v3.1 확정.** en/ja s07 미검증(기기 테스트 때 확인).
 
+- 2026-10-04: 카피캣 방어 4종 검토. 구현: [1.1] 대화 파일 로컬 파서(`chatimport.ts`), [1.4] 동적 타이핑 호흡(`pacing.ts`, App 연결, 기존 burstDelay 제거). 테스트 12개 통과(`npm test`). 보류/수정: [1.1] '보안 기능 우회'는 하지 않음(OS 파일 선택기로 사용자가 고른 파일만), 이미지 OCR은 dev build 후(ML Kit 온디바이스). [1.2] SHA-256은 '모델 다운로드 손상 검증' 용도로만(클라이언트 무결성 검사는 디컴파일로 제거 가능해 카피캣 방어 효과 낮음, '영구 락'은 정상 사용자 피해 위험). [1.3] 감정 이력 케어는 RAG 메모리 단계에서 구현(잠금화면 알림에 민감 내용 노출 금지, 사용자 끄기 옵션).
+
 ## TODO
 1. 휴대폰 실측(Gemma-4-E4B Q4_K_M 속도·메모리) — 대상 OS 확인 필요
 2. llama.rn + Gemma-4-E4B 연동(dev build), 모델 다운로드 화면
-3. 암호화 저장(SQLCipher + secure-store), RAG 메모리, LoRA 개인화, 위젯
+3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯
+3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
+3-2. 모델 다운로드 SHA-256 검증(1.2, 손상·변조 시 재다운로드)
 4. 앱 이름/브랜드 확정
 5. (선택) Expo Router 전환 — AGENTS.md 권장. 화면 늘면 진행

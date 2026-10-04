@@ -14,7 +14,6 @@ import { StatusBar } from 'expo-status-bar';
 import { colors, radius } from './src/theme';
 import { detectLang, fmtDate, t, type Lang } from './src/i18n';
 import {
-  burstDelay,
   isFirstInGroup,
   needsDateDivider,
   showTime,
@@ -25,6 +24,7 @@ import {
 import { firstTalk } from './src/persona';
 import { mockEngine } from './src/engine';
 import { finalizeReply } from './src/guard';
+import { planPacing, remainingThink } from './src/pacing';
 import { defaultSettings, loadMsgs, loadSettings, saveMsgs, saveSettings, type Settings } from './src/storage';
 import { Bubble } from './src/components/Bubble';
 import { Typing } from './src/components/Typing';
@@ -50,15 +50,17 @@ export default function App() {
 
   const push = useCallback((m: Msg) => setMsgs((prev) => [...prev, m]), []);
 
-  // 말풍선 연타 출력
+  // 말풍선 연타 출력. 호흡(타이핑 시간·간격)은 사용자 메시지 분위기에 맞춤 (src/pacing.ts)
   const sendBursts = useCallback(
-    async (text: string) => {
-      for (const part of splitIntoBubbles(text)) {
+    async (text: string, userText = '') => {
+      const parts = splitIntoBubbles(text);
+      const plan = planPacing(userText, parts);
+      for (let i = 0; i < parts.length; i++) {
         setTyping(true);
-        await wait(burstDelay(part));
+        await wait(plan.typing[i]);
         setTyping(false);
-        push({ id: uid(), sender: 'bf', text: part, ts: Date.now() });
-        await wait(120);
+        push({ id: uid(), sender: 'bf', text: parts[i], ts: Date.now() });
+        await wait(plan.gaps[i]);
       }
     },
     [push],
@@ -99,10 +101,13 @@ export default function App() {
     push(mine);
     if (busy.current) return;
     busy.current = true;
-    await wait(600 + Math.random() * 900);
+    const pre = planPacing(text, []);
+    await wait(pre.read);
     setMsgs((prev) => prev.map((m) => (m.sender === 'me' ? { ...m, read: true } : m)));
+    const t0 = Date.now();
     const reply = finalizeReply(text, await mockEngine.reply(history, lang, settings.type), lang);
-    await sendBursts(reply);
+    await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
+    await sendBursts(reply, text);
     busy.current = false;
   };
 

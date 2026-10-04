@@ -43,13 +43,6 @@ function hardWrap(s: string): string[] {
   return out;
 }
 
-// 연타 지연(ms): 글자 수 비례 타이핑 시간 + 랜덤 흔들림, 상·하한.
-export function burstDelay(text: string, rand = Math.random): number {
-  const base = 350 + text.length * 55;
-  const jitter = (rand() - 0.5) * 300;
-  return Math.min(2600, Math.max(450, base + jitter));
-}
-
 // 같은 발신자·같은 분(minute)이면 시간 표시는 마지막 말풍선에만.
 export function showTime(list: Msg[], i: number): boolean {
   const a = list[i];
