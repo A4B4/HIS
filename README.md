@@ -17,7 +17,9 @@ npx tsc --noEmit        # 타입체크
 - `App.tsx` 대화창 + 설정 오버레이
 - `src/logic.ts` 말풍선 분할·연타, 한글 줄바꿈, 시간대 판단
 - `src/persona.ts` 성격 프롬프트, 선톡
-- `src/engine.ts` 응답 엔진(현재 목업 → 온디바이스 LLM 예정)
+- `src/engine.ts` 엔진 인터페이스·목업 / `src/llm.ts` llama.rn 온디바이스 엔진 / `src/model.ts` 모델 파일 관리
 - `audition/` 모델 오디션(시나리오 45개, 블라인드 채점)
+
+Android 기기 테스트: [`docs/ANDROID.md`](docs/ANDROID.md)
 
 진행 상황·다음 할 일: [`WORKLOG.md`](WORKLOG.md)

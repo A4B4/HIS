@@ -21,6 +21,8 @@
 - `src/pacing.ts` 타이핑 호흡: 분위기 분류(crisis/heavy/excited/light/neutral) → 읽음·고민·타이핑·간격 계산, LLM 생성 시간은 고민 시간에서 차감
 - `src/guard.ts` 출력 후처리(이모지 1개, 위기 안내)
 - `src/__tests__/` node:test (`npm test`)
+- `src/llm.ts` llama.rn 엔진(n_ctx 4096, CPU, enable_thinking false, 성능 stats) · `src/messages.ts` LLM 메시지 구성(system→few-shot→최근 12개) · `src/model.ts` 모델 파일(다운로드 이어받기, 기기 파일 가져오기, 삭제) · `src/components/ModelSection.tsx` 설정 내 모델 관리·성능 표시
+- Android: `app.json` package com.a4b4.his, plugins llama.rn·expo-dev-client·build-properties(minSdk 26), `eas.json` development=APK. 가이드 `docs/ANDROID.md`
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
 - `src/components/` Bubble, Typing, DateDivider · `src/icons.tsx` SVG
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
@@ -54,9 +56,11 @@
 
 - 2026-10-04: 카피캣 방어 4종 검토. 구현: [1.1] 대화 파일 로컬 파서(`chatimport.ts`), [1.4] 동적 타이핑 호흡(`pacing.ts`, App 연결, 기존 burstDelay 제거). 테스트 12개 통과(`npm test`). 보류/수정: [1.1] '보안 기능 우회'는 하지 않음(OS 파일 선택기로 사용자가 고른 파일만), 이미지 OCR은 dev build 후(ML Kit 온디바이스). [1.2] SHA-256은 '모델 다운로드 손상 검증' 용도로만(클라이언트 무결성 검사는 디컴파일로 제거 가능해 카피캣 방어 효과 낮음, '영구 락'은 정상 사용자 피해 위험). [1.3] 감정 이력 케어는 RAG 메모리 단계에서 구현(잠금화면 알림에 민감 내용 노출 금지, 사용자 끄기 옵션).
 
+- 2026-10-04: 대상 기기 Android 확정. llama.rn(0.13.0-rc.6) 연동: 모델 준비 시 온디바이스 엔진, 아니면 목업. 실패 시 목업으로 대체하고 `last error` 표시. 테스트 14개 통과, 웹 export OK, `expo prebuild -p android` OK(OpenCL·Hexagon 매니페스트 확인). 이 컨테이너엔 Android SDK 없어 APK 빌드는 사용자 측(EAS 또는 로컬).
+
 ## TODO
-1. 휴대폰 실측(Gemma-4-E4B Q4_K_M 속도·메모리) — 대상 OS 확인 필요
-2. llama.rn + Gemma-4-E4B 연동(dev build), 모델 다운로드 화면
+1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
+2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯
 3-1. 대화 파일 가져오기 UI(expo-document-picker) + 캡처 이미지 OCR(dev build)
 3-2. 모델 다운로드 SHA-256 검증(1.2, 손상·변조 시 재다운로드)
