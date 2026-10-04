@@ -32,8 +32,12 @@
 
 - 2026-10-04: A4B4/HIS 연결, README 추가, 첫 push.
 
+- 2026-10-04: 사용자 PC(Windows, C:\HIS2, Py3.9, llama-cpp-python 0.3.36)에서 오디션 무출력 종료(exit 120). 원인: Windows 기본 인코딩 cp949로 UTF-8 파일 읽기 실패 + verbose=False가 오류 숨김. 수정: 모든 파일 I/O UTF-8 명시, 진행 출력, out/error.log 기록, --verbose 옵션. 모델 3종은 사용자 PC `audition/models/`에 있음(Qwen3.5-2B/4B, gemma-4-E4B-it, 모두 Q4_K_M). Qwen3.5 로딩 OK, chat template 기본 thinking 꺼짐.
+
+- 2026-10-04: 오디션 1차 완료(사용자 PC). 결과 `audition/results/`, 분석 `audition/RESULTS.md`. 1위 Gemma-4-E4B, 2위 Qwen3.5-4B, 2B 탈락. 추천 모델 Qwen3.5-4B → Gemma-4-E4B로 변경(휴대폰 실측 전, 잠정).
+
 ## TODO
-1. 오디션: Qwen3.5-4B 실행 → (선택) Gemma-4-E4B → 블라인드 채점 → 모델 확정
+1. 오디션 2차: 프롬프트 보완(이모지 제한·반복 금지·질투/기념일 가이드) 후 Gemma vs Qwen4B 재비교, 휴대폰 실측
 2. llama.rn 연동(dev build), 모델 다운로드 화면
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리, LoRA 개인화, 위젯
 4. 앱 이름/브랜드 확정
