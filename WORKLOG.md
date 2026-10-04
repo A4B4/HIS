@@ -28,6 +28,7 @@
 - `src/schedule.ts` 일정 인지(규칙 기반 ko/en/ja: 면접·발표·시험·회의·병원 + 날짜/시각 → 시작·종료·안부 시각, 지난 일 무시, 23~8시 회피) · `src/proactive.ts` 안부 저장·로컬 알림 예약(expo-notifications, 잠금화면엔 "새 메시지"만)·안부 문구(LLM 상황 안내 note / 모델 없을 때 템플릿)
 - `src/agent/` 3계층: MomentumSensor(위기·분위기·의도·일정 지각, 규칙 기반) → CognitiveRegulator(태세 결정 + 지침 최대 3개 + 자기 얘기 허용 여부) → ExecutionBottleneck(기억 자리 + 메시지 조립 + 추론 + guard). 흐름도 `docs/ARCHITECTURE.md`
 - `scripts/build-messages.ts` 오디션이 앱과 같은 파이프라인으로 메시지 생성
+- `src/agent/NeedJudge.ts` LLM 욕구 판단(감정 자유 서술 + 욕구 8가지: crisis·space·comfort·reassurance·attention·celebrate·playful·connect, JSON 스키마, 실패 시 규칙). 규칙 지각은 안전장치·보조·예비
 - `src/circadian.ts` 남친 가상 일과(시각·요일 → 상태 문구, 원본 prompts.json circadian) → system 프롬프트 끝에 주입
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
 - `src/icons.tsx` SVG
@@ -83,8 +84,11 @@
 
 - 2026-10-04: 프롬프트 v6(사용자 설계안 병합): 태세별 지침 `stances`(위기·거리두기·위로·일상 + 축하 추가)를 판단 블록에 항상 1개 주입 → 의도가 안 잡힌 무거운 대화(s03 등)에도 맞춤 지침. 지침 보강: 질투 "샘난다" 1회 필수 + 신뢰, '괜찮아'는 분명한 거절이 아니면 한 번 더, 자기 얘기 후 그녀의 하루 질문으로 마무리. 정체성 문장 교체. 설계안 대비 유지한 점: 검증된 핵심 금지·말투 규칙(1인칭·카톡 2~4문장·AI 언급·지어낸 사실·문자 대화·호칭·예시 사용), 판단 블록은 system이 아니라 마지막 턴(캐시), 위기 번호는 guard. 설계안 ja 오타(가장·捏조) 수정. 테스트 40개.
 
+- 2026-10-04: 사용자 요청 "감정마다 규칙 추가 반복 대신 자율적 AI" → v7: 감정이 아니라 '욕구' 8가지를 LLM이 판단. 감정은 자유 서술이라 처음 보는 감정도 처리, 욕구 지침 표는 고정. 안전 규칙(위기 키워드·분명한 거리두기) 우선, LLM 실패·시간초과(20초) 시 규칙 욕구. 판단 호출은 같은 대화 메시지 + 판단 지시라 답장과 캐시 공유. 시나리오에 정답 욕구 라벨 + 새 시나리오 s20~s24(애도·반려동물 걱정·자기비하 장난·보고 싶다·심심함). run.py `--judge-only`·`--sense`, check.py 정확도 리포트, 설정 화면 judge 시간. 테스트 43개.
+
 ## TODO
-1-1. v6 회귀(Gemma, PC): `--name gemma_v6 --ids s02,s03,s07,s10,s13,s16,s17,s18,s19 --langs ko` + `--ids s07,s17,s18,s19 --langs en,ja`
+1-1. v7 욕구 판단 정확도(PC): `--name gemma_judge --judge-only --types ENFJ` (24개 × 3언어) → AI vs 규칙 비교
+1-0. v7 답장 회귀: `--name gemma_v7 --ids s02,s03,s07,s13,s16,s17,s18,s19,s20,s21,s22,s23 --langs ko`
 1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯

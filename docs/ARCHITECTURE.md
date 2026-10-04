@@ -12,16 +12,17 @@ flowchart TD
     U --> SCH[schedule.extractEvent<br/>일정 인지] --> PRO[proactive<br/>안부 저장 + 로컬 알림 예약]
 
     R --> L1
-    subgraph L1[1단계 지각 · agent/MomentumSensor]
-      S1[guard.detectCrisis 위기]
-      S2[pacing.classifyMood 분위기<br/>+ intensity 0~1 감정 강도]
-      S3[의도 규칙 ko/en/ja<br/>거리두기·자책·투정·괜찮아·단답<br/>질투·외모·기념일·좋은소식·남친의 하루]
+    subgraph L1[1단계 지각]
+      S0[agent/NeedJudge · LLM 판단<br/>감정 자유 서술 + 욕구 8가지 중 1개 + 강도<br/>JSON 스키마 강제 · 실패 시 규칙으로]
+      S1[guard.detectCrisis 위기 · 규칙이 항상 우선]
+      S2[pacing.classifyMood 분위기 + intensity]
+      S3[agent/MomentumSensor 의도 규칙<br/>분명한 거리두기 우선 · 상황 지침 보조 · 예비 욕구 추정]
     end
     L1 --> L2
     subgraph L2[2단계 판단 · agent/CognitiveRegulator]
-      D1{위기?} -- 예 --> D2[태세: 위기<br/>자기 얘기 금지]
-      D1 -- 아니오 --> D0[태세 1개 선택<br/>거리두기 · 위로 · 축하 · 일상<br/>prompts.json stances]
-      D0 --> D3[상황 지침 최대 3개<br/>prompts.json directives]
+      D1{위기·거리두기?} -- 예 --> D2[욕구 지침만<br/>자기 얘기 금지]
+      D1 -- 아니오 --> D0[욕구 지침 1개<br/>위로·안심·관심·축하·놀이·일상<br/>prompts.json stances]
+      D0 --> D3[규칙이 잡은 상황 지침 보조 최대 3개<br/>prompts.json directives]
       D3 --> D4{자기 얘기 허용?<br/>그녀가 물었거나 가벼운 톡}
       D4 -- 예 --> D5[+ 가상 일과 circadian]
     end
@@ -57,7 +58,9 @@ flowchart LR
 | system 프롬프트는 고정 핵심만 (ko 약 730자, v4.2의 37%) | 소형 모델 혼동·규칙 누출 감소, llama.rn 프롬프트 캐시 재사용 → 첫 답장 지연 감소 |
 | 상황별 지침은 마지막 user 턴에 주입 | 캐시를 깨지 않고 이번 답장에만 적용 |
 | 안전·형식 규칙은 코드로 강제 (guard) | 모델이 프롬프트를 100% 따르지 못함 (오디션에서 확인) |
-| 지각은 규칙 기반 (LLM 호출 없음) | 즉시·결정적·테스트 가능. 추가 추론 비용 0 |
+| 감정이 아니라 욕구 8가지로 판단 (LLM) | 감정은 무한하지만 욕구는 유한 → 새 감정마다 규칙을 늘리지 않음. 처음 보는 감정도 처리 |
+| 안전은 규칙이 우선 | 위기 키워드·분명한 거리두기는 LLM 판단과 무관하게 적용. LLM 실패 시 규칙 욕구로 대체 |
+| 판단 호출도 같은 대화 앞부분 사용 | 판단과 답장이 프롬프트 캐시를 공유 → 추가 지연 최소화 |
 | 프롬프트·지침 원본은 `src/prompts.json` 하나 | 앱과 오디션(`audition/run.py` → `scripts/build-messages.ts`)이 같은 파이프라인 사용 |
 
 ## 4. 파일 지도
@@ -65,7 +68,7 @@ flowchart LR
 | 계층 | 파일 |
 |---|---|
 | 화면 | `App.tsx`, `src/components/*`, `src/hooks/useChat.ts`, `src/hooks/useSettings.ts` |
-| 에이전트 | `src/agent/MomentumSensor.ts`, `CognitiveRegulator.ts`, `ExecutionBottleneck.ts` |
+| 에이전트 | `src/agent/NeedJudge.ts`(LLM 욕구 판단), `MomentumSensor.ts`(규칙 지각), `CognitiveRegulator.ts`, `ExecutionBottleneck.ts` |
 | 프롬프트 | `src/prompts.json`(base·stances·directives·types·fewshot·circadian), `src/persona.ts`, `src/messages.ts`, `src/circadian.ts` |
 | 추론 | `src/llm.ts`(llama.rn), `src/engine.ts`(인터페이스·목업), `src/model.ts`(모델 파일) |
 | 안전·리듬 | `src/guard.ts`, `src/pacing.ts`, `src/logic.ts` |

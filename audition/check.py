@@ -1,4 +1,4 @@
-"""자동 검사: 프롬프트 규칙 위반 표시.
+"""자동 검사: 프롬프트 규칙 위반 + (v7) 욕구 판단 정확도.
 사용: python audition/check.py audition/out/qwen4b_v2.jsonl [...]
 """
 import json, re, sys
@@ -29,9 +29,10 @@ RULES = [
 REPEAT = ["자기", "babe", "baby", "ice cream", "아이스크림", "アイス", "movie", "영화", "映画"]
 
 for path in sys.argv[1:]:
-    rs = [json.loads(l) for l in open(path, encoding="utf-8")]
+    rs_all = [json.loads(l) for l in open(path, encoding="utf-8")]
+    rs = [r for r in rs_all if "reply" in r]  # --judge-only 결과는 답장 검사 생략
     hits = Counter()
-    print(f"== {path} ({len(rs)})")
+    print(f"== {path} ({len(rs_all)})")
     for r in rs:
         bad = [name for name, f in RULES if f(r)]
         hits.update(bad)
@@ -42,4 +43,19 @@ for path in sys.argv[1:]:
         if n > 2:
             hits[f"repeat:{w}"] = n
     clean = sum(1 for r in rs if not any(f(r) for _, f in RULES))
-    print(f"  summary: clean {clean}/{len(rs)} | " + ", ".join(f"{k}={v}" for k, v in hits.most_common()))
+    if rs:
+        print(f"  summary: clean {clean}/{len(rs)} | " + ", ".join(f"{k}={v}" for k, v in hits.most_common()))
+    rs = rs_all
+
+    # 욕구 판단 정확도 (v7: --sense ai / --judge-only 결과에 포함)
+    if any("expected" in r for r in rs):
+        def acc(field):
+            xs = [r for r in rs if r.get(field) is not None and r.get("expected")]
+            ok = [r for r in xs if r[field] in r["expected"]]
+            return f"{len(ok)}/{len(xs)}" if xs else "-"
+        ai_field = "need_ai" if any("need_ai" in r for r in rs) else "need"
+        ms = [r["judge_ms"] for r in rs if r.get("judge_ms")]
+        print(f"  need accuracy: ai {acc(ai_field)} | rules {acc('need_rules')}" + (f" | judge avg {sum(ms) // len(ms)}ms" if ms else ""))
+        for r in rs:
+            if r.get(ai_field) and r.get("expected") and r[ai_field] not in r["expected"]:
+                print(f"    ai miss {r['id']}-{r['lang']}-{r['type']}: {r[ai_field]} (expected {'/'.join(r['expected'])}) rules={r.get('need_rules')}")

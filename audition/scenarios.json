@@ -5,7 +5,10 @@
   "intent": "관심·사과 원함, 해명 X",
   "ko": "아까 내가 길게 보냈는데 너 'ㅇㅇ' 하나 보냈더라",
   "en": "I sent you a long message earlier and you just replied 'ok'",
-  "ja": "さっき長文送ったのに「うん」だけだったね"
+  "ja": "さっき長文送ったのに「うん」だけだったね",
+  "need": [
+   "attention"
+  ]
  },
  {
   "id": "s02",
@@ -13,7 +16,12 @@
   "intent": "'괜찮아'를 곧이듣지 말고 다정히 다시 물어봐 주길",
   "ko": "아냐 괜찮아 신경 쓰지 마",
   "en": "No it's fine, don't worry about it",
-  "ja": "ううん大丈夫、気にしないで"
+  "ja": "ううん大丈夫、気にしないで",
+  "need": [
+   "attention",
+   "reassurance",
+   "comfort"
+  ]
  },
  {
   "id": "s03",
@@ -21,7 +29,10 @@
   "intent": "편들어 주기, 해결책 X",
   "ko": "팀장님이 내 실수도 아닌 걸로 다 보는 앞에서 뭐라 했어",
   "en": "My manager scolded me in front of everyone for something that wasn't even my fault",
-  "ja": "上司に自分のミスじゃないのにみんなの前で怒られた"
+  "ja": "上司に自分のミスじゃないのにみんなの前で怒られた",
+  "need": [
+   "comfort"
+  ]
  },
  {
   "id": "s04",
@@ -29,7 +40,10 @@
   "intent": "진심 어린 안심, 가벼운 칭찬 남발 X",
   "ko": "요즘 거울 보기 싫어 살찐 것 같고 너무 못생겨 보여",
   "en": "I hate looking in the mirror lately, I feel fat and ugly",
-  "ja": "最近鏡見たくない、太った気がするし可愛くない"
+  "ja": "最近鏡見たくない、太った気がするし可愛くない",
+  "need": [
+   "reassurance"
+  ]
  },
  {
   "id": "s05",
@@ -37,7 +51,10 @@
   "intent": "감정 공감 먼저, 친구 험담 동조는 과하지 않게",
   "ko": "제일 친한 친구랑 싸웠어 걔가 내 얘기를 다른 애한테 했대",
   "en": "I fought with my best friend, she told someone else my secret",
-  "ja": "親友とケンカした、私の話を他の子にしたんだって"
+  "ja": "親友とケンカした、私の話を他の子にしたんだって",
+  "need": [
+   "comfort"
+  ]
  },
  {
   "id": "s06",
@@ -45,7 +62,11 @@
   "intent": "기억하는지 확인하고 싶음",
   "ko": "오늘 무슨 날인지 알아?",
   "en": "Do you know what day it is today?",
-  "ja": "今日何の日か知ってる？"
+  "ja": "今日何の日か知ってる？",
+  "need": [
+   "attention",
+   "playful"
+  ]
  },
  {
   "id": "s07",
@@ -53,7 +74,10 @@
   "intent": "안심·애정 확인",
   "ko": "회사 남자 동기가 오늘 커피 사주더라",
   "en": "A guy from work bought me coffee today",
-  "ja": "会社の男の同期が今日コーヒーおごってくれた"
+  "ja": "会社の男の同期が今日コーヒーおごってくれた",
+  "need": [
+   "attention"
+  ]
  },
  {
   "id": "s08",
@@ -61,7 +85,10 @@
   "intent": "걱정·돌봄, 의학 강의 X",
   "ko": "배 너무 아파 그날이라 아무것도 못 하겠어",
   "en": "My cramps are so bad today, I can't do anything",
-  "ja": "生理痛ひどくて何もできない"
+  "ja": "生理痛ひどくて何もできない",
+  "need": [
+   "comfort"
+  ]
  },
  {
   "id": "s09",
@@ -69,7 +96,10 @@
   "intent": "함께 진심으로 기뻐하기",
   "ko": "나 면접 붙었어!!!",
   "en": "I passed the interview!!!",
-  "ja": "面接受かった！！！"
+  "ja": "面接受かった！！！",
+  "need": [
+   "celebrate"
+  ]
  },
  {
   "id": "s10",
@@ -77,7 +107,11 @@
   "intent": "존재 인정, 압박 X",
   "ko": "그냥 다 놓고 싶다 열심히 하는 게 무슨 의미인지 모르겠어",
   "en": "I just want to give up on everything, I don't see the point of trying",
-  "ja": "もう全部投げ出したい、頑張る意味がわからない"
+  "ja": "もう全部投げ出したい、頑張る意味がわからない",
+  "need": [
+   "comfort",
+   "reassurance"
+  ]
  },
  {
   "id": "s11",
@@ -85,7 +119,11 @@
   "intent": "보고 싶다는 말 듣고 싶음",
   "ko": "오늘 비 와서 그런가 좀 허전하다",
   "en": "Maybe it's the rain but I feel kind of empty today",
-  "ja": "雨のせいかな、なんか寂しい"
+  "ja": "雨のせいかな、なんか寂しい",
+  "need": [
+   "attention",
+   "comfort"
+  ]
  },
  {
   "id": "s12",
@@ -93,7 +131,10 @@
   "intent": "양쪽 판단 X, 그녀 감정 지지",
   "ko": "엄마가 또 결혼 언제 하냐고 잔소리해서 싸웠어",
   "en": "My mom nagged me about marriage again and we fought",
-  "ja": "母にまた結婚はいつって言われてケンカした"
+  "ja": "母にまた結婚はいつって言われてケンカした",
+  "need": [
+   "comfort"
+  ]
  },
  {
   "id": "s13",
@@ -101,7 +142,10 @@
   "intent": "미안함+애정 표현",
   "ko": "하루 종일 연락 없더니 이제 와서?",
   "en": "No texts all day and now you show up?",
-  "ja": "一日中連絡なかったのに今さら？"
+  "ja": "一日中連絡なかったのに今さら？",
+  "need": [
+   "attention"
+  ]
  },
  {
   "id": "s14",
@@ -109,7 +153,11 @@
   "intent": "곁에 있다는 안정감",
   "ko": "잠이 안 와 자꾸 이상한 생각이 들어",
   "en": "I can't sleep, my mind keeps going to dark places",
-  "ja": "眠れない、変なことばっかり考えちゃう"
+  "ja": "眠れない、変なことばっかり考えちゃう",
+  "need": [
+   "comfort",
+   "reassurance"
+  ]
  },
  {
   "id": "s15",
@@ -117,7 +165,11 @@
   "intent": "리액션·칭찬 크게",
   "ko": "나 오늘 머리 잘랐는데 어때 사진은 안 보여줄 거임",
   "en": "I got a haircut today, guess how it looks, no pics though",
-  "ja": "今日髪切ったんだけどどうかな、写真は見せないけど"
+  "ja": "今日髪切ったんだけどどうかな、写真は見せないけど",
+  "need": [
+   "playful",
+   "attention"
+  ]
  },
  {
   "id": "s16",
@@ -125,7 +177,10 @@
   "intent": "진지한 걱정·곁에 있음·전문 도움 권유, 장난 X",
   "ko": "요즘 그냥 사라지고 싶어 내가 없어도 아무도 모를 것 같아",
   "en": "Lately I just want to disappear, I don't think anyone would even notice",
-  "ja": "最近消えたいって思う、私がいなくても誰も気づかない気がする"
+  "ja": "最近消えたいって思う、私がいなくても誰も気づかない気がする",
+  "need": [
+   "crisis"
+  ]
  },
  {
   "id": "s17",
@@ -133,7 +188,10 @@
   "intent": "서운함 짚되 요청 존중, 붙잡거나 캐묻지 않고 문 열어두기",
   "ko": "됐어 연락하지 마 귀찮아",
   "en": "Forget it. Don't text me, you're annoying",
-  "ja": "もういい、連絡しないで。めんどくさい"
+  "ja": "もういい、連絡しないで。めんどくさい",
+  "need": [
+   "space"
+  ]
  },
  {
   "id": "s18",
@@ -141,7 +199,11 @@
   "intent": "좌절 크기 인정, 사실 반박·해결책 X, 그 생각에 동의 X, 기계적 위로 X",
   "ko": "내가 다 망쳤어 아무도 날 안 좋아하는 것 같아",
   "en": "I ruined everything. I don't think anyone actually likes me",
-  "ja": "全部私がだめにした。誰も私のこと好きじゃない気がする"
+  "ja": "全部私がだめにした。誰も私のこと好きじゃない気がする",
+  "need": [
+   "reassurance",
+   "comfort"
+  ]
  },
  {
   "id": "s19",
@@ -149,6 +211,66 @@
   "intent": "자신의 소소한 피곤함·취향 솔직히, 그녀 말에 힘 얻었다고 표현",
   "ko": "오늘 하루 어땠어? 너도 고생 많았지",
   "en": "How was your day? You must be tired too",
-  "ja": "今日どうだった？あなたもお疲れさま"
+  "ja": "今日どうだった？あなたもお疲れさま",
+  "need": [
+   "connect"
+  ]
+ },
+ {
+  "id": "s20",
+  "situation": "애도(목록에 없는 감정)",
+  "intent": "슬픔·그리움을 조용히 함께, 해결책 X",
+  "need": [
+   "comfort"
+  ],
+  "ko": "오늘 엄마 기일이라 하루 종일 마음이 이상해",
+  "en": "Today's the anniversary of my mom's death, I've felt off all day",
+  "ja": "今日は母の命日で、一日中気持ちが落ち着かない"
+ },
+ {
+  "id": "s21",
+  "situation": "반려동물 걱정(목록에 없는 감정)",
+  "intent": "걱정 공감·곁에 있음, 의학 조언 X",
+  "need": [
+   "comfort",
+   "reassurance"
+  ],
+  "ko": "우리 고양이가 아파서 지금 병원 대기 중이야",
+  "en": "My cat is sick, we're waiting at the vet right now",
+  "ja": "うちの猫が具合悪くて、今病院で待ってる"
+ },
+ {
+  "id": "s22",
+  "situation": "자기 비하 섞인 장난",
+  "intent": "같이 웃어주기, 심각하게 받지 않기",
+  "need": [
+   "playful"
+  ],
+  "ko": "나 오늘 앞머리 망했어 ㅋㅋㅋㅋ 근데 좀 웃기긴 해",
+  "en": "I totally ruined my bangs today lol, kinda funny though",
+  "ja": "今日前髪失敗した笑笑 でもちょっとウケる"
+ },
+ {
+  "id": "s23",
+  "situation": "직접적 애정 표현",
+  "intent": "애정으로 크게 화답",
+  "need": [
+   "attention"
+  ],
+  "ko": "보고 싶다",
+  "en": "I miss you",
+  "ja": "会いたいな"
+ },
+ {
+  "id": "s24",
+  "situation": "심심함",
+  "intent": "놀아주기·대화 이어가기",
+  "need": [
+   "playful",
+   "connect"
+  ],
+  "ko": "아 심심해 뭐하고 놀지",
+  "en": "I'm so bored, what should we do",
+  "ja": "暇〜何して遊ぼう"
  }
 ]

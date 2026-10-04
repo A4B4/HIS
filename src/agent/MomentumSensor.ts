@@ -1,8 +1,14 @@
-// 1단계 지각: 사용자 메시지에서 분위기·의도·위험도·일정을 읽는다. 순수 함수, LLM 호출 없음(즉시·결정적).
-// 한 메시지에 의도가 여러 개일 수 있다 (예: "괜찮아... 근데 하루 종일 연락 없더라" → reassure_check + complaint).
+// 1단계 지각 (규칙 기반): 분위기·의도·위험도·일정·욕구를 즉시·결정적으로 읽는다. LLM 호출 없음.
+// 앱 기본은 LLM이 욕구를 판단하고(NeedJudge), 이 규칙 지각은 ① 안전장치(위기·분명한 거리두기) ② 상황 지침 보조
+// ③ LLM 판단 실패 시 예비로 쓴다. 한 메시지에 의도가 여러 개일 수 있다.
 import { detectCrisis } from '../guard';
 import { classifyMood, type Mood } from '../pacing';
 import { extractEvent, type ScheduledEvent } from '../schedule';
+import prompts from '../prompts.json';
+
+// 그녀가 지금 원하는 것. 감정은 무한하지만 욕구는 이 8가지로 정리한다 (prompts.json stances와 1:1)
+export type Need = keyof typeof prompts.stances;
+export const NEEDS = prompts.need_order as Need[];
 
 export type Intent =
   | 'reassure_check' // "괜찮아", "신경 쓰지 마"
@@ -22,6 +28,23 @@ export interface Momentum {
   risk: 'none' | 'crisis';
   intents: Intent[];
   event: ScheduledEvent | null;
+  need: Need; // 그녀의 욕구 (LLM 판단 또는 규칙 추정)
+  aboutHim: boolean; // 남친의 하루를 묻거나 챙기는 말
+  feeling?: string; // LLM이 읽은 감정 (자유 서술)
+  source: 'rules' | 'llm';
+}
+
+// 규칙 의도·분위기 → 욕구 추정 (LLM이 없거나 실패할 때)
+export function ruleNeed(risk: Momentum['risk'], intents: Intent[], mood: Mood): Need {
+  if (risk === 'crisis') return 'crisis';
+  if (intents.includes('distance')) return 'space';
+  if (intents.some((i) => i === 'self_blame' || i === 'appearance')) return 'reassurance';
+  if (intents.some((i) => i === 'complaint' || i === 'jealousy' || i === 'anniversary' || i === 'reassure_check' || i === 'subtext')) return 'attention';
+  if (intents.includes('ask_about_him')) return 'connect'; // "너도 피곤했지?"의 '피곤'은 그녀가 아니라 남친 얘기
+  if (mood === 'heavy') return 'comfort';
+  if (intents.includes('good_news')) return 'celebrate';
+  if (mood === 'excited') return 'playful';
+  return 'connect';
 }
 
 const RULES: [Intent, RegExp][] = [
@@ -60,5 +83,15 @@ export function sense(userText: string, now: Date = new Date()): Momentum {
   // 분명한 거리 요청이 있으면 '서운함 해석(subtext)'보다 존중이 우선
   const final = intents.includes('distance') ? intents.filter((i) => i !== 'subtext') : intents;
   const mood = classifyMood(text);
-  return { mood, intensity: intensityOf(text, mood, final), risk: crisis ? 'crisis' : 'none', intents: final, event: extractEvent(text, now) };
+  const risk = crisis ? 'crisis' : 'none';
+  return {
+    mood,
+    intensity: intensityOf(text, mood, final),
+    risk,
+    intents: final,
+    event: extractEvent(text, now),
+    need: ruleNeed(risk, final, mood),
+    aboutHim: final.includes('ask_about_him'),
+    source: 'rules',
+  };
 }
