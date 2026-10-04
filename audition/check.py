@@ -55,7 +55,8 @@ for path in sys.argv[1:]:
             return f"{len(ok)}/{len(xs)}" if xs else "-"
         ai_field = "need_ai" if any("need_ai" in r for r in rs) else "need"
         ms = [r["judge_ms"] for r in rs if r.get("judge_ms")]
-        print(f"  need accuracy: ai {acc(ai_field)} | rules {acc('need_rules')}" + (f" | judge avg {sum(ms) // len(ms)}ms" if ms else ""))
+        hyb = f" | hybrid {acc('need_hybrid')}" if any("need_hybrid" in r for r in rs) else ""
+        print(f"  need accuracy: ai {acc(ai_field)} | rules {acc('need_rules')}{hyb}" + (f" | judge avg {sum(ms) // len(ms)}ms" if ms else ""))
         for r in rs:
             if r.get(ai_field) and r.get("expected") and r[ai_field] not in r["expected"]:
                 print(f"    ai miss {r['id']}-{r['lang']}-{r['type']}: {r[ai_field]} (expected {'/'.join(r['expected'])}) rules={r.get('need_rules')}")

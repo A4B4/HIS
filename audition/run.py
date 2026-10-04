@@ -86,11 +86,13 @@ def main():
         sense_in = build_messages(base_cases, a.slot, "sense")
         for k in keys:
             b = sense_in[k]
+            if not b["judge"] and not a.judge_only:
+                continue  # 앱과 같게: 규칙이 확실하면 LLM 판단 생략
             t0 = time.time()
             r = llm.create_chat_completion(messages=b["messages"], max_tokens=80, temperature=0.2,
                                            response_format={"type": "json_object", "schema": b["schema"]})
             judged[k] = {"raw": r["choices"][0]["message"]["content"], "ms": int((time.time() - t0) * 1000),
-                         "rules_need": b["rulesNeed"]}
+                         "rules_need": b["rulesNeed"], "judge": b["judge"]}
             print("  judge", k, judged[k]["ms"], "ms", judged[k]["raw"][:80].replace("\n", " "), flush=True)
 
     if a.judge_only:
@@ -101,8 +103,9 @@ def main():
                     need = json.loads(j["raw"]).get("need")
                 except Exception:
                     need = None
+                hybrid = need if (j["judge"] and need) else j["rules_need"]
                 rec = {"id": s["id"], "lang": lang, "type": typ, "model": a.name, "prompt": PROMPTS["version"],
-                       "expected": s.get("need", []), "need_ai": need, "need_rules": j["rules_need"],
+                       "expected": s.get("need", []), "need_ai": need, "need_rules": j["rules_need"], "need_hybrid": hybrid,
                        "judge_raw": j["raw"], "judge_ms": j["ms"]}
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return
@@ -123,7 +126,7 @@ def main():
             j = judged.get(k, {})
             rec = {"id": s["id"], "lang": lang, "type": typ, "model": a.name, "prompt": PROMPTS["version"],
                    "expected": s.get("need", []), "need": b["need"], "need_source": b["source"],
-                   "need_rules": j.get("rules_need"), "feeling": b["feeling"], "judge_ms": j.get("ms"),
+                   "need_rules": j.get("rules_need"), "judge_ms": j.get("ms"),
                    "stance": b["stance"], "directives": b["directives"],
                    "reply": text, "tok_s": round(toks / dt, 1)}
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

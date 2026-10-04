@@ -30,7 +30,6 @@ export interface Momentum {
   event: ScheduledEvent | null;
   need: Need; // 그녀의 욕구 (LLM 판단 또는 규칙 추정)
   aboutHim: boolean; // 남친의 하루를 묻거나 챙기는 말
-  feeling?: string; // LLM이 읽은 감정 (자유 서술)
   source: 'rules' | 'llm';
 }
 
