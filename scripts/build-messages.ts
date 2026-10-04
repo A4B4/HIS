@@ -1,7 +1,7 @@
 // 오디션용: 앱과 똑같은 3계층 파이프라인으로 LLM 입력 메시지를 만든다 (단일 원본 유지).
 // --phase sense : 입력 [{key,text,lang,type}] → [{key, messages, schema, rulesNeed}]  (LLM 욕구 판단용)
 // --phase reply : 입력 [{key,text,lang,type,judgement?}] → [{key, messages, stance, directives, need, source}]
-// --now ISO시각 : 가상 일과·일정 기준 시각
+// --now ISO시각 : 일정 인지 기준 시각
 import { readFileSync } from 'node:fs';
 import { buildMessages } from '../src/messages';
 import { sense } from '../src/agent/MomentumSensor';
@@ -26,7 +26,7 @@ const out = cases.map((c) => {
     return { key: c.key, messages: buildMessages(history(c), c.lang, c.type, '', SENSE_INSTRUCTION), schema: SENSE_SCHEMA, rulesNeed: rules.need, judge: needsJudge(rules) };
   }
   const m = c.judgement != null ? mergeJudgement(rules, parseJudgement(c.judgement)) : rules;
-  const s = regulate(m, c.lang, now);
+  const s = regulate(m, c.lang);
   return {
     key: c.key,
     messages: buildMessages(history(c), c.lang, c.type, '', s.note || undefined),

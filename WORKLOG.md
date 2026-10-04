@@ -29,7 +29,6 @@
 - `src/agent/` 3계층: MomentumSensor(위기·분위기·의도·일정 지각, 규칙 기반) → CognitiveRegulator(태세 결정 + 지침 최대 3개 + 자기 얘기 허용 여부) → ExecutionBottleneck(기억 자리 + 메시지 조립 + 추론 + guard). 흐름도 `docs/ARCHITECTURE.md`
 - `scripts/build-messages.ts` 오디션이 앱과 같은 파이프라인으로 메시지 생성
 - `src/agent/NeedJudge.ts` LLM 욕구 판단(감정 자유 서술 + 욕구 8가지: crisis·space·comfort·reassurance·attention·celebrate·playful·connect, JSON 스키마, 실패 시 규칙). 규칙 지각은 안전장치·보조·예비
-- `src/circadian.ts` 남친 가상 일과(시각·요일 → 상태 문구, 원본 prompts.json circadian) → system 프롬프트 끝에 주입
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
 - `src/icons.tsx` SVG
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
@@ -91,6 +90,8 @@
 - 2026-10-04: v7.1 측정: 하이브리드 69/72(96%), AI 단독 53→60, 새 감정 15/15, 답장 욕구 24/24. 남은 오판 s15(머리 자랑→위로). guard에 '목소리'→'말투'(ko)·'your voice'→'your words'(en) 교정 추가. **v7.1 확정**, 다음은 휴대폰 실측.
 
 - 2026-10-04: install_preview.bat 기본을 로컬 빌드로 변경(Expo 계정·dev 서버 불필요): ANDROID_HOME/JAVA_HOME 자동 탐지(Android Studio jbr) → prebuild → assembleRelease(디버그 키 서명) → dist\his-preview.apk → adb. EAS는 `eas` 인자로 유지. docs/ANDROID.md 갱신.
+
+- 2026-10-04: 남친 가상 일과(circadian: 출근·회의·퇴근 상태) 제거 — 사용자는 원할 때 즉시 공감받길 원함. prompts v7.2: base에 "언제든 바로 곁에 있다, 바빠·일하는 중·피곤해·자고 있었어 핑계 금지"(ko/en/ja), self_disclosure·comfort에서 피곤함/일과 삭제. regulate(m, lang) now 인자 제거, run.py `--slot` 삭제(고정 NOW). 선톡 "목소리 듣고 싶다"→"너랑 얘기하고 싶었어". 테스트 42.
 
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)

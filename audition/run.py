@@ -13,23 +13,15 @@ ROOT = HERE.parent
 PROMPTS = json.loads((ROOT / "src" / "prompts.json").read_text(encoding="utf-8"))
 TYPES = list(PROMPTS["types"])
 
-# 가상 일과 슬롯 → 재현용 고정 시각 (2026-10-07 수요일 기준, 주말은 10-10 토요일)
-SLOT_TIME = {
-    "weekday_morning": "2026-10-07T08:00:00",
-    "weekday_lunch": "2026-10-07T12:30:00",
-    "weekday_afternoon": "2026-10-07T15:00:00",
-    "weekday_evening": "2026-10-07T19:00:00",
-    "night": "2026-10-07T21:30:00",
-    "late_night": "2026-10-07T23:30:00",
-    "weekend_day": "2026-10-10T14:00:00",
-}
+# 재현용 고정 시각 (일정 인지 기준, 2026-10-07 수요일 저녁)
+NOW = "2026-10-07T19:00:00"
 
 
-def build_messages(cases, slot, phase="reply"):
+def build_messages(cases, phase="reply"):
     """앱 파이프라인으로 메시지 생성 (sense: 욕구 판단용 / reply: 지각 → 판단 → 조립)."""
     npx = "npx.cmd" if sys.platform == "win32" else "npx"
     r = subprocess.run(
-        [npx, "--yes", "tsx", "scripts/build-messages.ts", "--phase", phase, "--now", SLOT_TIME[slot]],
+        [npx, "--yes", "tsx", "scripts/build-messages.ts", "--phase", phase, "--now", NOW],
         input=json.dumps(cases, ensure_ascii=False).encode("utf-8"),
         capture_output=True, cwd=ROOT,
     )
@@ -48,7 +40,6 @@ def main():
     ap.add_argument("--types", default="ESFP,ENFJ", help="쉼표 구분 또는 all")
     ap.add_argument("--ids", default="", help="시나리오 id 쉼표 구분 (회귀 테스트용, 비우면 전체)")
     ap.add_argument("--langs", default="ko,en,ja")
-    ap.add_argument("--slot", default="weekday_evening", choices=list(SLOT_TIME), help="가상 일과 슬롯")
     ap.add_argument("--sense", default="ai", choices=["ai", "rules"], help="욕구 판단: ai(LLM) / rules(규칙)")
     ap.add_argument("--judge-only", action="store_true", help="욕구 판단만 (답장 생성 안 함)")
     a = ap.parse_args()
@@ -83,7 +74,7 @@ def main():
     judged = {}
     if a.sense == "ai" or a.judge_only:
         print("judging needs (LLM) ...", flush=True)
-        sense_in = build_messages(base_cases, a.slot, "sense")
+        sense_in = build_messages(base_cases, "sense")
         for k in keys:
             b = sense_in[k]
             if not b["judge"] and not a.judge_only:
@@ -111,8 +102,7 @@ def main():
         return
 
     print("building prompts (app pipeline) ...", flush=True)
-    built = build_messages([dict(c, judgement=judged[c["key"]]["raw"]) if c["key"] in judged else c for c in base_cases],
-                           a.slot, "reply")
+    built = build_messages([dict(c, judgement=judged[c["key"]]["raw"]) if c["key"] in judged else c for c in base_cases], "reply")
 
     with out.open("a", encoding="utf-8") as f:
         for k, (s, lang, typ) in zip(keys, todo):

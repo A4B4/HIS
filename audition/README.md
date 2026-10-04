@@ -14,7 +14,6 @@ python audition\check.py audition\out\gemma4e4b_v2.jsonl audition\out\qwen4b_v2.
 ```
 - `--types all`: 성격 8종 전부 (기본 ESFP,ENFJ)
 - `--ids s03,s07 --langs ko`: 일부 시나리오만 (회귀 테스트)
-- `--slot weekday_evening`: 가상 일과 슬롯 고정 (기본값)
 - `--sense ai|rules`: 욕구 판단 방식 (기본 ai = LLM 판단 후 답장)
 - `--judge-only`: 욕구 판단만 실행 → `check.py`가 AI vs 규칙 정확도·판단 시간 출력
 - `scenarios.json`의 `need`: 시나리오별 정답 욕구 (복수 허용). s20~s24는 규칙 목록에 없는 감정·상황

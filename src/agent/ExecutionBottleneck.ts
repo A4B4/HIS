@@ -32,7 +32,7 @@ export async function runTurn(
   const rules = sense(userText, now);
   // 규칙이 확실하면 LLM 판단을 건너뜀 (지연 절약)
   const momentum = aiSense && needsJudge(rules) ? mergeJudgement(rules, await judgeNeed(engine, recall(history), lang, type)) : rules;
-  const strategy = regulate(momentum, lang, now);
+  const strategy = regulate(momentum, lang);
   const raw = await engine.reply(recall(history), lang, type, strategy.note || undefined);
   return { text: finalizeReply(userText, raw, lang), momentum, strategy };
 }
