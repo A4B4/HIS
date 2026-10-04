@@ -6,6 +6,7 @@ import type { Engine } from '../engine';
 import { mockEngine } from '../engine';
 import { finalizeReply } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
+import { sense } from '../agent/MomentumSensor';
 import type { Lang } from '../i18n';
 import { stats } from '../llm';
 import { splitIntoBubbles, timeSlot, type Msg } from '../logic';
@@ -102,7 +103,7 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
       while (lastUserId(msgsRef.current) && lastUserId(msgsRef.current) !== answered.current) {
         const { engine: eng, lang: l, type: ty } = opts.current;
         const userText = lastUserText(msgsRef.current);
-        const pre = planPacing(userText, []);
+        const pre = planPacing(userText, [], Math.random, sense(userText).intensity);
         await wait(pre.read);
         commit(msgsRef.current.map((m) => (m.sender === 'me' && !m.read ? { ...m, read: true } : m)));
         const history = msgsRef.current;

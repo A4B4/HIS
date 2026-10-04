@@ -65,3 +65,12 @@ test('runTurn: note passed to engine, guard applied', async () => {
   assert.match(t.text, /109/);
   assert.equal(t.strategy.stance, 'crisis');
 });
+
+test('intensity: crisis 1.0, amplifiers raise, light stays low', () => {
+  assert.equal(sense('요즘 그냥 사라지고 싶어', NOW).intensity, 1);
+  const mild = sense('오늘 좀 속상했어', NOW).intensity;
+  const strong = sense('오늘 진짜 너무 속상했어 ㅠㅠㅠ', NOW).intensity;
+  assert.ok(strong > mild, `${strong} > ${mild}`);
+  assert.ok(sense('뭐해?', NOW).intensity <= 0.3);
+  assert.ok(sense('내가 다 망쳤어', NOW).intensity >= 0.7);
+});

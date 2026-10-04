@@ -44,12 +44,14 @@ export interface Plan {
 const between = ([a, b]: [number, number], rand: () => number) => Math.round(a + (b - a) * rand());
 const clamp = (v: number, [a, b]: [number, number]) => Math.min(b, Math.max(a, v));
 
-export function planPacing(userText: string, bubbles: string[], rand: () => number = Math.random): Plan {
+// intensity(0~1)를 주면 고민 시간을 강도에 맞춤: 무거울수록 더 오래 고민, 신날수록 더 빨리 반응.
+export function planPacing(userText: string, bubbles: string[], rand: () => number = Math.random, intensity?: number): Plan {
   const mood = classifyMood(userText);
   const p = PROFILES[mood];
+  const thinkPos = intensity == null ? rand() : mood === 'excited' ? 1 - intensity : intensity;
   const typing = bubbles.map((b) => clamp(Math.round(b.length * p.perChar * (0.85 + 0.3 * rand())), p.bubble));
   const gaps = bubbles.map((_, i) => (i === bubbles.length - 1 ? 0 : between(p.gap, rand)));
-  return { mood, read: between(p.read, rand), think: between(p.think, rand), typing, gaps };
+  return { mood, read: between(p.read, rand), think: between(p.think, () => thinkPos), typing, gaps };
 }
 
 // 고민 시간 중 이미 LLM 생성에 쓴 시간은 빼서, 생성이 느려도 총 대기가 과하게 늘지 않게 한다.

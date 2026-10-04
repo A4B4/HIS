@@ -14,7 +14,7 @@ flowchart TD
     R --> L1
     subgraph L1[1단계 지각 · agent/MomentumSensor]
       S1[guard.detectCrisis 위기]
-      S2[pacing.classifyMood 분위기]
+      S2[pacing.classifyMood 분위기<br/>+ intensity 0~1 감정 강도]
       S3[의도 규칙 ko/en/ja<br/>거리두기·자책·투정·괜찮아·단답<br/>질투·외모·기념일·좋은소식·남친의 하루]
     end
     L1 --> L2

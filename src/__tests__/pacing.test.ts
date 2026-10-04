@@ -40,3 +40,9 @@ test('generation time is subtracted from think time', () => {
   assert.equal(remainingThink(p, 1000), p.think - 1000);
   assert.equal(remainingThink(p, 99999), 0);
 });
+
+test('intensity steers think time: heavier waits longer, more excited replies faster', () => {
+  const r = () => 0.5;
+  assert.ok(planPacing('너무 속상해', [], r, 0.9).think > planPacing('너무 속상해', [], r, 0.6).think);
+  assert.ok(planPacing('합격했어!!', [], r, 0.9).think < planPacing('합격했어!!', [], r, 0.6).think);
+});
