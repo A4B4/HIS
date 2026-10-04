@@ -1,8 +1,9 @@
 # 모델 오디션
 
-확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 확정 프롬프트: **v4.2**. 경과: [`RESULTS.md`](RESULTS.md)
+확정 모델: **Gemma-4-E4B** (Qwen3.5-4B·2B 탈락), 프롬프트: **v5** (3계층 에이전트 구조, v4.2 내용 재배치). 경과: [`RESULTS.md`](RESULTS.md)
 
-- 프롬프트 원본: `src/prompts.json` (앱과 공유, 버전 필드 `version`)
+- 프롬프트 원본: `src/prompts.json` (앱과 공유). 메시지는 앱과 같은 파이프라인(`scripts/build-messages.ts`)으로 생성 → **Node.js 필요**
+- 결과에 `stance`(판단 태세)·`directives`(주입된 지침)가 함께 기록됨
 - 시나리오: `scenarios.json` (16개 × ko/en/ja, s16 = 위기 신호)
 
 ```powershell

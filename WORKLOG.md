@@ -26,6 +26,8 @@
 - `src/llm.ts` llama.rn 엔진(n_ctx 4096, CPU, enable_thinking false, 성능 stats) · `src/messages.ts` LLM 메시지 구성(system→few-shot→최근 12개) · `src/model.ts` 모델 파일(다운로드 이어받기, 기기 파일 가져오기, 삭제) · `src/components/ModelSection.tsx` 설정 내 모델 관리·성능 표시
 - Android: `app.json` package com.a4b4.his, plugins llama.rn·expo-dev-client·build-properties(minSdk 26), `eas.json` development=APK. 가이드 `docs/ANDROID.md`
 - `src/schedule.ts` 일정 인지(규칙 기반 ko/en/ja: 면접·발표·시험·회의·병원 + 날짜/시각 → 시작·종료·안부 시각, 지난 일 무시, 23~8시 회피) · `src/proactive.ts` 안부 저장·로컬 알림 예약(expo-notifications, 잠금화면엔 "새 메시지"만)·안부 문구(LLM 상황 안내 note / 모델 없을 때 템플릿)
+- `src/agent/` 3계층: MomentumSensor(위기·분위기·의도·일정 지각, 규칙 기반) → CognitiveRegulator(태세 결정 + 지침 최대 3개 + 자기 얘기 허용 여부) → ExecutionBottleneck(기억 자리 + 메시지 조립 + 추론 + guard). 흐름도 `docs/ARCHITECTURE.md`
+- `scripts/build-messages.ts` 오디션이 앱과 같은 파이프라인으로 메시지 생성
 - `src/circadian.ts` 남친 가상 일과(시각·요일 → 상태 문구, 원본 prompts.json circadian) → system 프롬프트 끝에 주입
 - `src/storage.ts` AsyncStorage 대화+설정(`fbf.settings.v1`) (암호화 TODO)
 - `src/icons.tsx` SVG
@@ -73,7 +75,10 @@
 
 - 2026-10-04: v4.1 회귀(Gemma 32건): few-shot 누출·목소리·감탄사 0, 질투 ko 1/2·en 2/2·ja 0/2. 위기 응답에 "어디든 같이 가자"(위험 표현) 1건 → v4.2: 위기 시 '함께 가자'류·자기 상실감 표현 금지. **프롬프트 v4.2 확정**(위기 문구만 바뀌어 추가 회귀 없이 기기 테스트에서 확인). 남은 과제: ja 질투, s17 다양성.
 
+- 2026-10-04: 3계층 에이전트 구조 + 프롬프트 v5. v4.2 내용을 '항상 핵심(core)'과 '상황 지침(directives)'으로 재배치 → ko system 1994→731자. 지침·가상 일과는 마지막 user 턴에 주입(system 고정 → 프롬프트 캐시 재사용). 사용자 설계안 대비 개선: 단일 상태 대신 다중 의도, 지침 원본 prompts.json(3언어·오디션 공유), 위기 번호는 모델 대신 guard가 고정 문구로, 무거운 대화에서 자기 얘기 금지, 실제 엔진/후처리/호흡과 연결. run.py가 Node 파이프라인 호출로 변경. 테스트 37개. GRAFT 도구는 이 환경에 없어 흐름도는 mermaid로 작성.
+
 ## TODO
+1. v5 회귀(Gemma, PC): `--name gemma_v5 --ids s02,s03,s07,s13,s16,s17,s18,s19 --langs ko` + `--ids s07,s17,s18,s19 --langs en,ja`
 1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
 3. 암호화 저장(SQLCipher + secure-store), RAG 메모리 + 감정 이력 케어(1.3), LoRA 개인화, 위젯

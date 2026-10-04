@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import type { Engine } from '../engine';
 import { mockEngine } from '../engine';
 import { finalizeReply } from '../guard';
+import { runTurn } from '../agent/ExecutionBottleneck';
 import type { Lang } from '../i18n';
 import { stats } from '../llm';
 import { splitIntoBubbles, timeSlot, type Msg } from '../logic';
@@ -107,12 +108,15 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
         const history = msgsRef.current;
         answered.current = lastUserId(history);
         const t0 = Date.now();
-        const raw = await eng.reply(history, l, ty).catch((e) => {
-          stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
-          return mockEngine.reply(history, l, ty);
-        });
+        // 지각 → 판단 → 실행 (src/agent)
+        const text = await runTurn(eng, history, userText, l, ty)
+          .then((r) => r.text)
+          .catch(async (e) => {
+            stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
+            return finalizeReply(userText, await mockEngine.reply(history, l, ty), l);
+          });
         await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
-        await sendBursts(finalizeReply(userText, raw, l), userText);
+        await sendBursts(text, userText);
       }
     } finally {
       busy.current = false;
