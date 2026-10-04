@@ -1,7 +1,7 @@
 # Android 기기 테스트
 
 llama.rn은 네이티브 모듈이라 **Expo Go로는 안 된다.** 기본은 preview(앱만 설치하면 혼자 동작).
-- 경량 설정: arm64-v8a 전용(8GB+ 폰은 전부 해당), R8 축소·리소스 축소, 네이티브 모듈 최소(llama.rn·file-system·document-picker·notifications·safe-area)
+- 경량 설정: arm64-v8a 전용(8GB+ 폰은 전부 해당), R8 축소·리소스 축소, 네이티브 모듈 최소(llama.rn·file-system·document-picker·notifications·safe-area·svg)
 
 ## 삼성 '보안위험 자동차단'(Auto Blocker) 주의
 - 켜져 있으면 **USB 명령(adb)과 Play 스토어 밖 APK 설치가 막힌다** → 테스트 동안만 끄기: 설정 → 보안 및 개인정보 보호 → 보안위험 자동차단
