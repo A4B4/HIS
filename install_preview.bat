@@ -18,7 +18,8 @@ echo.
 echo [1/5] Checking tools
 where node >nul 2>nul || goto :no_node
 where npm >nul 2>nul || goto :no_node
-where python >nul 2>nul || goto :no_python
+rem "where python" also finds the Microsoft Store stub (WindowsApps), which is not a real Python - run it instead
+python -c "import sys" >nul 2>nul || goto :no_python
 rem llama.rn builds C++ from source and runs Python scripts; force UTF-8 (Korean Windows cp949 breaks them)
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
