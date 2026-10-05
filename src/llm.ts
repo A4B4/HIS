@@ -83,6 +83,7 @@ const quiet = (fn: () => unknown) => Promise.resolve().then(fn).catch(() => {});
 
 const STOP = ['<end_of_turn>', '<eos>', '<|im_end|>', '<|endoftext|>'];
 
+const N_CTX = 4096;
 let ctx: LlamaContext | null = null;
 let loading: Promise<LlamaContext> | null = null;
 
@@ -100,7 +101,7 @@ export async function loadLlm(): Promise<LlamaContext> {
     const t0 = Date.now();
     const c = await initLlama({
       model: modelPath(),
-      n_ctx: 4096,
+      n_ctx: N_CTX,
       n_batch: 512,
       use_mmap: true,
       use_mlock: false,
@@ -183,11 +184,15 @@ function run<T>(fn: (c: LlamaContext) => Promise<T>, background = false): Promis
 }
 
 // 앱을 다시 열 때 고정 프롬프트 계산을 건너뛰도록 KV 상태를 파일로 보관
+// 파일 이름 = 계산 설정 지문: 백엔드(GPU면 kv_unified·flash_attn도 다름)·n_ctx·llama.rn 빌드. 프롬프트가 바뀌는 건 llama.rn이 토큰 비교로 알아서 재계산
 async function warmContext(c: LlamaContext, lang: Lang, type: MbtiType, name: string) {
   const t0 = Date.now();
-  await quiet(() => c.loadSession(sessionPath())); // 없거나 설정이 바뀌었으면 무시 (앞부분 불일치 → 자동 재계산)
+  const { BuildInfo } = await import('llama.rn');
+  const path = sessionPath(`${gpuOn ? 'gpu' : 'cpu'}-${N_CTX}-${BuildInfo.number}`);
+  await quiet(() => dropSession(path)); // 다른 설정의 옛 캐시 파일 정리
+  await quiet(() => c.loadSession(path)); // 없거나 프롬프트가 바뀌었으면 무시 (앞부분 불일치 → 자동 재계산)
   await c.completion({ messages: buildMessages([], lang, type, name, '…'), n_predict: 1, stop: STOP, enable_thinking: false });
-  await quiet(() => c.saveSession(sessionPath()));
+  await quiet(() => c.saveSession(path));
   stats.warmMs = Date.now() - t0;
 }
 

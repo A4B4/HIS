@@ -21,11 +21,15 @@ export async function modelFileName(): Promise<string> {
 export const gpuFriendly = (file: string) => /q4_0|q6_k/i.test(file);
 const dir = () => `${FileSystem.documentDirectory}models/`;
 export const modelPath = () => `${dir()}${MODEL.file}`;
-export const sessionPath = () => `${dir()}kv.session`; // 고정 프롬프트 KV 캐시 (llm.ts)
-// KV 캐시 폐기: 모델·백엔드(GPU/CPU)가 바뀌거나 출력이 망가졌을 때. 토큰만 같으면 그대로 재사용되므로 직접 지워야 함
-// prompt.session = 옛 이름 (진단 4차: OpenCL+Q4_K_M에서 계산된 깨진 KV가 CPU 전환 뒤에도 재사용 → 페르소나 붕괴)
-export const dropSession = () =>
-  Promise.all([sessionPath(), `${dir()}prompt.session`].map((p) => FileSystem.deleteAsync(p, { idempotent: true })));
+// 고정 프롬프트 KV 캐시 (llm.ts). tag = 계산 설정 지문(백엔드·n_ctx·llama.rn 빌드) → 설정이 바뀌면 다른 파일이라 옛 캐시를 안 씀
+// (토큰만 같으면 llama.rn은 캐시를 그대로 재사용 — 진단 4차: OpenCL+Q4_K_M에서 깨진 KV가 CPU 전환 뒤에도 재사용 → 페르소나 붕괴)
+export const sessionPath = (tag: string) => `${dir()}kv-${tag}.session`;
+// KV 캐시 파일 폐기 (keep 제외). 모델 교체·삭제·출력 망가짐 때 전부, 예열 때는 지금 설정 것만 남김. prompt·kv = 옛 이름
+export async function dropSession(keep?: string) {
+  const names = await FileSystem.readDirectoryAsync(dir()).catch(() => [] as string[]);
+  const old = names.filter((n) => /^(kv.*|prompt)\.session$/.test(n) && dir() + n !== keep);
+  await Promise.all(old.map((n) => FileSystem.deleteAsync(dir() + n, { idempotent: true })));
+}
 // 기억 검색용 임베딩 모델 (선택, P4). 권장: multilingual-e5-small GGUF(Q8_0, 약 100MB대) — PC에서 받아 폰으로 복사 후 가져오기
 export const EMBED_MIN_BYTES = 10_000_000;
 export const embedPath = () => `${dir()}embed.gguf`;
