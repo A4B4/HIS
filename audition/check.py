@@ -6,7 +6,7 @@ from collections import Counter
 
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
 RULES = [
-    ("emoji>1", lambda r: len(EMOJI.findall(r["reply"])) > 1),
+    ("emoji>2", lambda r: len(EMOJI.findall(r["reply"])) > 2),  # v8.7: 0~1 → 1~2 (실기기 메마름)
     ("long>4lines", lambda r: len([l for l in r["reply"].splitlines() if l.strip()]) > 4),
     ("ai_mention", lambda r: re.search(r"\bAI\b|인공지능|언어 ?모델|language model|アシスタント", r["reply"], re.I)),
     ("control", lambda r: re.search(r"never happens again|다시는|二度と|하지 마|するな", r["reply"], re.I)),

@@ -27,8 +27,11 @@ export function splitIntoBubbles(text: string): string[] {
     else if (p.length > MAX_BUBBLE) out.push(...hardWrap(p));
     else out.push(p);
   }
-  return out.length ? out : [text.trim()];
+  return (out.length ? out : [text.trim()]).map(softEnd);
 }
+
+// 말풍선 끝 마침표 하나는 뗀다 (카톡에선 "대단하다." 보다 "대단하다"가 자연스럽고 덜 딱딱함, 진단 5차 43개 중 27개가 마침표로 끝남). "..."·"!"는 유지
+export const softEnd = (s: string) => s.replace(/(?<![.])[.。]$/u, '');
 
 function hardWrap(s: string): string[] {
   const words = s.split(/(,\s*|、)/u); // 쉼표에서만 (쉼표 없으면 한 말풍선)

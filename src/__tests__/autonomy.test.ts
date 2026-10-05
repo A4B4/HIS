@@ -86,7 +86,7 @@ test('repeat guard + bubbles split only at sentence/comma', async () => {
   assert.equal(dropRepeats('더 얘기해줘.', ['더 얘기해줘.']), '더 얘기해줘.'); // 전부 겹치면 원문
   const { splitIntoBubbles } = await import('../logic');
   assert.deepEqual(splitIntoBubbles('나도 가끔 너무 무리하는 건 아닌가 싶을 때가 있는데 너처럼 꾸준히 하는 거 보면 나도 자극받는다.'), [
-    '나도 가끔 너무 무리하는 건 아닌가 싶을 때가 있는데 너처럼 꾸준히 하는 거 보면 나도 자극받는다.',
+    '나도 가끔 너무 무리하는 건 아닌가 싶을 때가 있는데 너처럼 꾸준히 하는 거 보면 나도 자극받는다', // 끝 마침표는 뗌 (카톡 말투)
   ]);
 });
 

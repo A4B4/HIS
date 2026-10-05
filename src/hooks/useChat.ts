@@ -11,7 +11,7 @@ import { sense } from '../agent/MomentumSensor';
 import type { Lang } from '../i18n';
 import { getPerf, stats, unloadLlm } from '../llm';
 import { contextCandidates } from '../agent/ContextBudget';
-import { splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
+import { softEnd, splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
 import { askName, extractCallName, firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
@@ -188,7 +188,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
           clearTimeout(typingTimer);
           setTyping(false);
           lead = s;
-          push({ id: uid(), sender: 'bf', text: s, ts: Date.now() });
+          push({ id: uid(), sender: 'bf', text: softEnd(s), ts: Date.now() });
           setTyping(true); // 나머지 문장 입력 중
         };
         const t0 = Date.now();

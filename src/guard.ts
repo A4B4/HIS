@@ -128,7 +128,8 @@ export function withoutLead(text: string, lead: string): string {
 // 엔진 답장 → 앱에 표시할 최종 답장. evidence = 그녀가 실제로 한 말·기억 (추측 검사 근거)
 export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
   const crisis = detectCrisis(userText);
-  const base = fixTextingWords(stripOpener(limitEmoji(reply, 1)), lang);
+  // 이모지 상한 2 (오디션: Gemma 과다 → 상한 필요, 진단 5차: 1개 제한+프롬프트 0~1이라 43말풍선 0개로 메마름). 위기엔 없음
+  const base = fixTextingWords(stripOpener(limitEmoji(reply, crisis ? 0 : 2)), lang);
   const out = crisis ? base : capSentences(dropInvented(dropBusyExcuses(dropUngrounded(base, evidence)))); // 위기 답장은 자르지 않음
   // 모델이 이미 상담 번호를 말했으면 고정 문구를 덧붙이지 않음 (같은 안내 반복 방지)
   const hasHotline = /109|988|0120-?061-?338/.test(out);

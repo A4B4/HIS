@@ -31,8 +31,18 @@ test('detectCrisis', () => {
 
 test('finalizeReply: opener + emoji + crisis line', () => {
   const r = finalizeReply('죽고 싶어', '아이고 많이 힘들었지 🥺🥺', 'ko');
-  assert.ok(r.startsWith('많이 힘들었지 🥺'));
+  assert.ok(r.startsWith('많이 힘들었지')); // 위기엔 이모지 없이
+  assert.doesNotMatch(r, /🥺/);
   assert.match(r, /109/);
+  // 평소엔 2개까지 (진단 5차: 1개 제한으로 43말풍선 이모지 0 → 메마름)
+  assert.equal(finalizeReply('오늘 칭찬받았어', '대박 진짜 잘했다 🥰 역시 너야 👍 최고 😊', 'ko'), '대박 진짜 잘했다 🥰 역시 너야 👍 최고');
+});
+
+test('bubbles drop a single final period, keep ellipsis and marks', async () => {
+  const { splitIntoBubbles } = await import('../logic');
+  assert.deepEqual(splitIntoBubbles('진짜 대단하다. 시험 언제야?'), ['진짜 대단하다', '시험 언제야?']);
+  assert.deepEqual(splitIntoBubbles('그랬구나... 많이 속상했겠다 ㅠㅠ'), ['그랬구나...', '많이 속상했겠다 ㅠㅠ']);
+  assert.deepEqual(splitIntoBubbles('今日はお疲れさま。ゆっくり休んでね'), ['今日はお疲れさま', 'ゆっくり休んでね']);
 });
 
 test('crisis line not duplicated when model already gave the hotline', () => {
