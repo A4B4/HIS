@@ -52,6 +52,13 @@ export function SettingsScreen({ settings, lang, defaultName, onChange, onClearC
           placeholderTextColor={colors.sub}
         />
 
+        <Text style={styles.section}>{t(lang, 'myName')}</Text>
+        <TextInput
+          style={styles.input}
+          value={settings.userName}
+          onChangeText={(v) => set({ userName: v.slice(0, 10) })}
+        />
+
         <Text style={styles.section}>{t(lang, 'personality')}</Text>
         <View style={styles.grid}>
           {MBTI_TYPES.map((m) => {

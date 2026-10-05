@@ -7,7 +7,7 @@
 - **온디바이스 100% AI 공감형(F) 가상 남자친구** 채팅 앱. 서버·API·계정 0, 비행기 모드에서도 동작 (네트워크는 모델 첫 다운로드 1회)
 - 타겟 20~30대 여성 · 한국어/English/日本語 · Android 우선 (8GB+ RAM)
 - 모델 **Gemma-4-E4B Q4_K_M (4.6GB)** — 오디션으로 확정, 교체하지 않고 운영 최적화로 해결 (사용자 결정)
-- 성격: F 계열 MBTI 8종(기본 ENFJ), 이름 변경 가능. 대화창은 둘만의 공간(메타 UI는 설정으로)
+- 성격: F 계열 MBTI 8종(기본 ENFJ), 이름 변경 가능. 그녀 이름으로 다정하게 부름(첫 대화에서 물어봄 / 설정 '나를 부르는 이름', 한국어 조사 자동 "지은아·수아야"). 대화창은 둘만의 공간(메타 UI는 설정으로)
 
 ## 2. 기능
 | 영역 | 기능 |
@@ -57,6 +57,6 @@
 **기능 후보**: 카톡·LINE 대화 가져오기 UI(파서 완성, 미연결) · 위젯 · `useChat` 분리 리팩토링
 
 ## 7. 사용법 (개발자)
-- 폰 설치: `C:\HIS2\install_preview.bat` (git pull·빌드·설치 자동) → 문제 시 진단 파일 업로드
+- 폰 설치: `C:\Project\HIS2\install_preview.bat` (git pull·빌드·설치 자동) → 문제 시 진단 파일 업로드
 - PC 오디션: `python audition\run.py ...`, `python audition\memory.py ...`
 - 이 저장소에서: `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run graph`

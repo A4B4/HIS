@@ -30,10 +30,48 @@ export function shotsFor(lang: Lang): string[][] {
   return [...fewShot[lang], ...(personal[lang] ?? []).slice(-PERSONAL_SHOTS)];
 }
 
+// 그녀 이름 (설정·첫 대화에서 받음). shotsFor처럼 모듈 값 → 답장·판단·돌아보기·예열이 모두 같은 system을 씀
+let herName = '';
+export function setHerName(n: string) {
+  herName = n.trim();
+}
+
+// 한국어 부르는 꼴: 받침 있으면 "지은아"/"지은이", 없으면 "수아야"/"수아". 4B 모델이 조사를 자주 틀려 코드로 계산
+export function koCall(name: string): { voc: string; subj: string } {
+  const c = name.charCodeAt(name.length - 1) - 0xac00;
+  if (c < 0 || c > 11171) return { voc: name, subj: name }; // 한글 음절로 안 끝남 (Jenny 등)
+  return c % 28 ? { voc: `${name}아`, subj: `${name}이` } : { voc: `${name}야`, subj: name };
+}
+
 // 항상 같은 핵심 system 프롬프트 (상황별 지침은 agent/CognitiveRegulator가 마지막 턴에 주입)
 export function systemPrompt(lang: Lang, type: MbtiType, name = ''): string {
   const n = name ? { ko: `이름: ${name}.`, en: `Your name: ${name}.`, ja: `名前: ${name}。` }[lang] : '';
-  return [base[lang], types[type].prompt[lang], n].filter(Boolean).join('\n');
+  const k = koCall(herName);
+  const her = herName ? (prompts.her_name as Record<Lang, string>)[lang].replace(/\{name\}/g, herName).replace('{voc}', k.voc).replace('{subj}', k.subj) : '';
+  return [base[lang], types[type].prompt[lang], n, her].filter(Boolean).join('\n');
+}
+
+// 이름 묻기 (이름 미설정 시 한 번). 마지막 말풍선이 질문 — 그녀의 다음 메시지에서 이름을 꺼냄
+export const askName: Record<Lang, string[]> = {
+  ko: ['나 궁금한 거 있어', '너 뭐라고 불러주면 좋을까?'],
+  en: ['Hey, can I ask you something?', 'What should I call you?'],
+  ja: ['ねえ、聞きたいことがあるんだ', 'なんて呼んだらいい？'],
+};
+
+// 이름 묻기에 대한 답 → 부를 이름. 못 꺼내면 null (그녀가 다른 얘기를 하면 묻지 않고 넘어감 — 설정에서 입력 가능)
+const NOT_NAME = /^(아무거나|몰라|글쎄|비밀|왜|싫어|안\s?알려|whatever|anything|idk|why|secret|no|なんでも|秘密|なんで|やだ)$/i;
+export function extractCallName(text: string): string | null {
+  const t = text
+    .trim()
+    .replace(/[\s.!?~…。！？、,ㅋㅎㅠㅜ^♡❤️😊]+$/u, '')
+    .replace(/^(음+|그냥|난|나는|저는|call me|i'?m|i am|my name is|it'?s|just)\s+|^(내\s?이름은|私は|わたしは|名前は)\s*/i, '') // '난희' 같은 이름은 띄어쓰기 없으면 그대로
+    .replace(/\s*이?라고(\s*(불러|해).*)?$|\s*으?로\s*(불러|해).*$|\s+(please|pls|plz)$/iu, '') // "지은이라고 불러주면 좋겠어" → 지은
+    .replace(/(이?야|이?에요|예요|입니다)$/u, '')
+    .replace(/\s*(って|と)(呼んで|よんで)\S*$|\s*で(いいよ|いい|大丈夫)$/u, '')
+    .trim();
+  const name = /[가-힣]이$/.test(t) && koCall(t.slice(0, -1)).subj === t ? t.slice(0, -1) : t; // "지은이" → 지은
+  if (!name || [...name].length > 10 || name.split(/\s+/).length > 2 || !/^[\p{L}\s]+$/u.test(name) || NOT_NAME.test(name)) return null;
+  return name;
 }
 
 // 선톡 템플릿(LLM 미로딩 시 폴백).

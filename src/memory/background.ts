@@ -8,7 +8,7 @@ import * as TaskManager from 'expo-task-manager';
 import { detectLang } from '../i18n';
 import { createLlamaEngine, unloadLlm } from '../llm';
 import { modelStatus } from '../model';
-import { DEFAULT_NAMES } from '../persona';
+import { DEFAULT_NAMES, setHerName } from '../persona';
 import { loadMsgs, loadSettings } from '../storage';
 import { reflectPending } from './store';
 
@@ -22,6 +22,7 @@ if (native) {
       const s = await loadSettings();
       const lang = s.lang === 'auto' ? detectLang() : s.lang;
       const name = s.bfName.trim() || DEFAULT_NAMES[lang];
+      setHerName(s.userName); // 앱과 같은 system 프롬프트 (KV 캐시 앞부분 일치)
       await reflectPending(createLlamaEngine(() => name), await loadMsgs(), lang, s.type, name);
       if (AppState.currentState !== 'active') await unloadLlm(); // 메모리 반환
       return BackgroundTask.BackgroundTaskResult.Success;

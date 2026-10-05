@@ -26,7 +26,7 @@ export default function App() {
 }
 
 function Main({ onRestored }: { onRestored: () => void }) {
-  const { settings, loaded, update, lang, name } = useSettings();
+  const { settings, loaded, update, patch, lang, name } = useSettings();
   const [showSettings, setShowSettings] = useState(false);
   const [model, setModel] = useState<ModelStatus>('missing');
   const [modelChecked, setModelChecked] = useState(!llmSupported());
@@ -56,7 +56,10 @@ function Main({ onRestored }: { onRestored: () => void }) {
     registerReflectTask();
   }, [loaded, engine, lang, settings.type]);
 
-  const { msgs, typing, send, clear, toggleLike, compose } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview });
+  const { msgs, typing, send, clear, toggleLike, compose } = useChat({
+    ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview,
+    userName: settings.userName, askedName: settings.askedName, patch,
+  });
   const listRef = useRef<FlatList<Msg>>(null);
 
   // 키보드가 올라오면 마지막 대화가 보이게

@@ -13,9 +13,9 @@ import { getPerf, stats, unloadLlm } from '../llm';
 import { contextCandidates } from '../agent/ContextBudget';
 import { splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
-import { firstTalk, setPersonalShots, type MbtiType } from '../persona';
+import { askName, extractCallName, firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
-import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship } from '../storage';
+import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
 import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
@@ -48,16 +48,19 @@ interface Opts {
   type: MbtiType;
   name: string; // 알림 제목용
   preview: boolean; // 알림에 답장 내용 미리보기
+  userName: string; // 그녀 이름 (빈 값 → 아직 모름)
+  askedName: boolean; // 이름을 이미 물어봄
+  patch: (p: Partial<Settings>) => void; // 대화에서 받은 이름 저장
 }
 
-export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
+export function useChat({ ready, engine, lang, type, name, preview, userName, askedName, patch }: Opts) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
   const msgsRef = useRef<Msg[]>([]);
-  const opts = useRef({ engine, lang, type, name, preview });
+  const opts = useRef({ engine, lang, type, name, preview, userName, askedName, patch });
   useEffect(() => {
-    opts.current = { engine, lang, type, name, preview };
-  }, [engine, lang, type, name, preview]);
+    opts.current = { engine, lang, type, name, preview, userName, askedName, patch };
+  }, [engine, lang, type, name, preview, userName, askedName, patch]);
   const busy = useRef(false);
   const answered = useRef<string | undefined>(undefined); // 마지막으로 답한 사용자 메시지 id
   const restored = useRef(false); // 복원 전에는 저장하지 않음 (빈 목록이 기존 대화를 덮어쓰는 것 방지)
@@ -250,6 +253,15 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
       busy.current = true;
       const celebrated = await celebrate().finally(() => (busy.current = false));
       if (celebrated) return respond();
+      if (!opts.current.userName.trim() && !opts.current.askedName) {
+        // 이름을 모르면 한 번 묻기 (그녀의 다음 메시지에서 send()가 이름을 꺼냄). 설정에서도 입력 가능
+        busy.current = true;
+        await wait(700);
+        await sendBursts(askName[opts.current.lang].join('\n'));
+        opts.current.patch({ askedName: true });
+        busy.current = false;
+        return respond();
+      }
       const last = saved[saved.length - 1];
       if (last && Date.now() - last.ts <= SILENCE_MS) return;
       busy.current = true;
@@ -318,6 +330,12 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
   const send = (text: string) => {
     const t = text.trim();
     if (!t) return;
+    // 이름 묻기에 대한 답이면 부를 이름으로 저장 → 이 답장부터 이름으로 부름 (system 프롬프트, useSettings)
+    const lastBf = [...msgsRef.current].reverse().find((m) => m.sender === 'bf');
+    if (!opts.current.userName.trim() && lastBf && Object.values(askName).some((q) => q[q.length - 1] === lastBf.text)) {
+      const n = extractCallName(t);
+      if (n) opts.current.patch({ userName: n });
+    }
     push({ id: uid(), sender: 'me', text: t, ts: Date.now() });
     lastKey.current = 0; // 보냈으면 이 메시지 입력은 끝 — 다시 입력을 시작할 때만 기다림
     respond();
