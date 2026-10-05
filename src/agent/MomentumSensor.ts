@@ -5,6 +5,7 @@ import { detectCrisis } from '../guard';
 import { classifyMood, type Mood } from '../pacing';
 import { extractEvent, type ScheduledEvent } from '../schedule';
 import prompts from '../prompts.json';
+import { detectSensitive, type Sensitive } from './Sensitive';
 
 // 그녀가 지금 원하는 것. 감정은 무한하지만 욕구는 이 8가지로 정리한다 (prompts.json stances와 1:1)
 export type Need = keyof typeof prompts.stances;
@@ -31,6 +32,7 @@ export interface Momentum {
   need: Need; // 그녀의 욕구 (LLM 판단 또는 규칙 추정)
   aboutHim: boolean; // 남친의 하루를 묻거나 챙기는 말
   source: 'rules' | 'llm';
+  sensitive: Sensitive | null; // 논란 주제 (화제 돌리기)
 }
 
 // 규칙 의도·분위기 → 욕구 추정 (LLM이 없거나 실패할 때)
@@ -92,5 +94,6 @@ export function sense(userText: string, now: Date = new Date()): Momentum {
     need: ruleNeed(risk, final, mood),
     aboutHim: final.includes('ask_about_him'),
     source: 'rules',
+    sensitive: crisis ? null : detectSensitive(text),
   };
 }

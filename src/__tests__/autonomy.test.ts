@@ -70,7 +70,7 @@ test('topic flow (real test chat 2026-10-05): invite → dig, two short acks →
   const h = (texts: [string, string][]): Msg[] => texts.map(([s, text], i) => ({ id: String(i), sender: s as Msg['sender'], text, ts: i }));
   const invite = '컨디션 양호하비, 내가 무슨 운동했는지 궁금하니?';
   const f = topicFlow(h([['me', '오늘 운동하고 왔어'], ['bf', '멋있다'], ['me', invite]]), invite);
-  assert.deepEqual(f, { invite: true, waning: false });
+  assert.deepEqual(f, { invite: true, waning: false, anchor: '오늘 운동하고 왔어' });
   assert.ok(regulate(sense(invite), 'ko', f).directives.includes('dig'));
   const w = topicFlow(h([['me', '응'], ['bf', '그랬구나'], ['me', 'ㅇㅇ']]), 'ㅇㅇ');
   assert.equal(w.waning, true);

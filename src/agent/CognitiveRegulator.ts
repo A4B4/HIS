@@ -28,6 +28,11 @@ export function regulate(m: Momentum, lang: Lang, flow: TopicFlow = { invite: fa
     // 위기·거리두기: 욕구 지침만. 다른 지침·자기 얘기 모두 끔 (위기 상담 번호는 guard가 덧붙임)
     return { stance, directives: [], selfDisclosure: false, note: block(stance, [], lang) };
   }
+  if (m.sensitive) {
+    // 논란 주제: 다른 지침 없이 화제 돌리기(또는 전문가 권유)만. 자기 얘기·파고들기 끔
+    const key: DirectiveKey = m.sensitive === 'advice' ? 'advice' : 'redirect';
+    return { stance, directives: [key], selfDisclosure: false, note: block(stance, [key], lang, flow.anchor) };
+  }
   const directives = ORDER.filter((i) => m.intents.includes(i)).slice(0, MAX_DIRECTIVES) as DirectiveKey[];
   // 자기 얘기: 그녀가 남친을 챙겼거나 일상 교감일 때만. 힘든 대화에서는 금지 (대화의 중심은 그녀)
   const selfDisclosure = !HEAVY_NEEDS.includes(stance) && (m.aboutHim || stance === 'connect');
@@ -36,7 +41,8 @@ export function regulate(m: Momentum, lang: Lang, flow: TopicFlow = { invite: fa
   return { stance, directives, selfDisclosure, note: block(stance, directives, lang) };
 }
 
-function block(stance: Stance, keys: DirectiveKey[], lang: Lang): string {
-  const lines = [prompts.stances[stance][lang], ...keys.map((k) => prompts.directives[k][lang])];
+function block(stance: Stance, keys: DirectiveKey[], lang: Lang, anchor?: string): string {
+  const topic = anchor ? `"${anchor.replace(/"/g, "'")}"` : prompts.anchor_default[lang];
+  const lines = [prompts.stances[stance][lang], ...keys.map((k) => prompts.directives[k][lang].replace('{anchor}', topic))];
   return `${prompts.directive_label[lang]}\n${lines.join('\n')}`;
 }
