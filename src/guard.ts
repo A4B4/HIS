@@ -83,6 +83,31 @@ export function dropRepeats(reply: string, recentBf: string[]): string {
   return kept.length ? kept.join('\n') : reply;
 }
 
+// ---------- 첫 문장 먼저 보내기 (스트리밍) ----------
+// 생성 중 첫 문장이 완성되면 바로 말풍선으로 → 첫 말풍선 2~3초 단축. 문장 단위 가드레일을 통과할 때만.
+export function firstSentence(partial: string): string | null {
+  if (partial.trimStart().startsWith('<')) return null; // 생각 채널 등 — 전체를 기다림
+  const t = stripOpener(limitEmoji(partial, 1));
+  const m = t.match(/^\s*([^\n]+?[.!?~…。！？]+)(?=\s|$)|^\s*([^\n]+)\n/);
+  const s = (m?.[1] ?? m?.[2] ?? '').trim();
+  return [...s].length >= 6 ? s : null;
+}
+
+export function sentenceOk(s: string, evidence: string, recentBf: string[]): boolean {
+  if (BUSY.test(s)) return false;
+  if (ASSUMED.test(s) && !GROUNDS.test(evidence)) return false;
+  const n = normSentence(s);
+  return !recentBf.flatMap(sentences).some((x) => normSentence(x) === n);
+}
+
+// 이미 보낸 첫 문장을 최종 답장에서 빼고 나머지만
+export function withoutLead(text: string, lead: string): string {
+  const s = sentences(text);
+  if (s.length && normSentence(s[0]) === normSentence(lead)) return s.slice(1).join('\n');
+  const t = text.trim();
+  return t.startsWith(lead) ? t.slice(lead.length).trim() : t;
+}
+
 // 엔진 답장 → 앱에 표시할 최종 답장. evidence = 그녀가 실제로 한 말·기억 (추측 검사 근거)
 export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
   const crisis = detectCrisis(userText);

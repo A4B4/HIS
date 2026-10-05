@@ -12,6 +12,13 @@ export const MODEL = {
 };
 
 const RESUME_KEY = 'fbf.model.resume.v1';
+const FILE_KEY = 'fbf.model.file.v1'; // 가져온 원래 파일명 (형식 판별: Q4_0이면 GPU 가속 대상)
+
+export async function modelFileName(): Promise<string> {
+  return (await AsyncStorage.getItem(FILE_KEY).catch(() => null)) ?? MODEL.file;
+}
+// Adreno OpenCL이 가속하는 형식
+export const gpuFriendly = (file: string) => /q4_0|q6_k/i.test(file);
 const dir = () => `${FileSystem.documentDirectory}models/`;
 export const modelPath = () => `${dir()}${MODEL.file}`;
 export const sessionPath = () => `${dir()}prompt.session`; // 고정 프롬프트 KV 캐시 (llm.ts)
@@ -74,6 +81,7 @@ export async function importModelFromDevice(): Promise<boolean> {
   await FileSystem.deleteAsync(modelPath(), { idempotent: true });
   await FileSystem.deleteAsync(sessionPath(), { idempotent: true }); // 다른 모델의 KV 캐시 무효
   await FileSystem.copyAsync({ from: a.uri, to: modelPath() });
+  await AsyncStorage.setItem(FILE_KEY, a.name).catch(() => {});
   return (await modelStatus()) === 'ready';
 }
 

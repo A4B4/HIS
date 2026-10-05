@@ -7,7 +7,8 @@ import type { ChatMsg } from './messages';
 
 export interface Engine {
   // note: 사용자 메시지가 아닌 상황 안내(예: 일정 끝난 뒤 먼저 안부). 목업은 무시함.
-  reply(history: Msg[], lang: Lang, type: MbtiType, note?: string): Promise<string>;
+  // onText: 생성 중 누적 텍스트 (첫 문장 먼저 보내기용, 없으면 무시)
+  reply(history: Msg[], lang: Lang, type: MbtiType, note?: string, onText?: (soFar: string) => void): Promise<string>;
   // 지각용 짧은 판단 (JSON 스키마 강제). 없으면 규칙 지각만 사용 (목업·웹)
   judge?(history: Msg[], lang: Lang, type: MbtiType, instruction: string, schema: object): Promise<string>;
   // 임의 메시지 + JSON 스키마 생성 (기억 돌아보기). background=true면 답장이 오면 중단되고 양보함

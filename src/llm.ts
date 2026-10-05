@@ -184,7 +184,9 @@ async function warmContext(c: LlamaContext, lang: Lang, type: MbtiType, name: st
 
 export function createLlamaEngine(name: () => string): Engine {
   return {
-    async reply(history, lang, type, note) {
+    async reply(history, lang, type, note, onText) {
+      let acc = '';
+      const onToken = onText ? (d: { token: string; accumulated_text?: string }) => onText(d.accumulated_text ?? (acc += d.token)) : undefined;
       const res = await run((c) => c.completion({
         messages: buildMessages(history, lang, type, name(), note),
         n_predict: 200,
@@ -192,7 +194,7 @@ export function createLlamaEngine(name: () => string): Engine {
         top_p: 0.9,
         stop: STOP,
         enable_thinking: false,
-      }));
+      }, onToken));
       const t = res.timings;
       Object.assign(stats, {
         promptMs: Math.round(t.prompt_ms),

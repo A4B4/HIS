@@ -177,6 +177,8 @@
 
 - 2026-10-05: 앱 아이콘 교체(Expo 기본 → 핑크·라벤더 그라데이션 + 흰 말풍선 + 그라데이션 하트 + 반짝이). SVG를 Playwright로 렌더(`assets/source/icon-render.cjs`, 다시 만들 때 `node assets/source/icon-render.cjs assets`). icon 1024, 적응형 전경 512(0.8 축소, 안전 영역), 배경 512, 모노크롬 432(하트 구멍), favicon 48
 
+- 2026-10-05: **답장 체감 속도** (사용자 "3까지"). ① 읽음 후 min(think,1.5초)에 '입력 중…' 표시 → 생성 7~13초 동안 화면 멈춤 없음 ② 첫 문장 스트리밍: llama.rn completion 토큰 콜백 → guard.firstSentence(문장부호/줄바꿈, 6자+, 생각 채널 제외) + sentenceOk(바쁨 핑계·근거 없는 추측·반복이면 보류) 통과 시 즉시 말풍선, 최종 답장에서 withoutLead로 제외하고 나머지 전송. 그 사이 그녀가 더 보냈으면 스트리밍 안 함(재생성 유지) ③ GPU: 가져온 파일명 저장(fbf.model.file.v1), Q4_0·Q6_K면 GPU 자동 켜기, 설정에 실제 파일명 표시. 테스트 75
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소

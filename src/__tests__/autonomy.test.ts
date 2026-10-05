@@ -123,3 +123,32 @@ test('diag2 fixes: thought channel cleanup, terse reply stops questioning', asyn
   assert.equal(topicFlow(h, '없는거같아').waning, true);
   assert.equal(topicFlow(h, '아 턱걸이하고 오니 노곤하넹 낮잠이나 잘까').waning, false);
 });
+
+test('streaming: first sentence detection, guardrails, remainder', async () => {
+  const { firstSentence, sentenceOk, withoutLead } = await import('../guard');
+  assert.equal(firstSentence('개운하다니 다행이'), null); // 아직 미완성
+  assert.equal(firstSentence('개운하다니 다행이다. 운동'), '개운하다니 다행이다.');
+  assert.equal(firstSentence('응. 오늘 진짜 고생했어! 그래서'), '오늘 진짜 고생했어!'); // 첫머리 '응.' 제거 후
+  assert.equal(firstSentence('<|channel>thought ...'), null);
+  assert.equal(firstSentence('와!! 대'), null); // 너무 짧음
+  assert.equal(sentenceOk('난 요즘 바빠서 못 했어.', '', []), false);
+  assert.equal(sentenceOk('오늘 진짜 고생했어!', '', ['오늘 진짜 고생했어!']), false);
+  assert.equal(sentenceOk('식빵 맛있었겠다!', '식빵 먹었어', []), true);
+  assert.equal(withoutLead('개운하다니 다행이다. 낮잠 잘 거야?', '개운하다니 다행이다.'), '낮잠 잘 거야?');
+  assert.equal(withoutLead('전혀 다른 답장이야.', '개운하다니 다행이다.'), '전혀 다른 답장이야.');
+});
+
+test('runTurn streams the first sentence once and returns it', async () => {
+  const sent: string[] = [];
+  const fake: Engine = {
+    reply: async (_h, _l, _t, _n, onText) => {
+      const full = '빵 맛있었구나! 어떤 종류 먹었어?';
+      for (let i = 1; i <= full.length; i++) onText?.(full.slice(0, i));
+      return full;
+    },
+  };
+  const h: Msg[] = [{ id: '1', sender: 'me', text: '이미 빵 먹었지', ts: 0 }];
+  const t = await runTurn(fake, h, h[0].text, 'ko', 'ENFJ', new Date(), false, [], DEFAULT_PERF, (s) => sent.push(s));
+  assert.deepEqual(sent, ['빵 맛있었구나!']);
+  assert.equal(t.streamed, '빵 맛있었구나!');
+});
