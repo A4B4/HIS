@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
 import { t, type Lang } from '../i18n';
-import { deleteEmbed, deleteModel, downloadModel, embedReady, importEmbedFromDevice, importModelFromDevice, MODEL, modelStatus, type ModelStatus } from '../model';
+import { deleteEmbed, deleteModel, downloadModel, embedReady, gpuFriendly, importEmbedFromDevice, importModelFromDevice, MODEL, modelFileName, modelStatus, type ModelStatus } from '../model';
 import { gpuEnabled, setGpu, stats, unloadEmbed, unloadLlm } from '../llm';
 import { exportDiagnostics } from '../diagnostics';
 
@@ -14,6 +14,7 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
   const [error, setError] = useState('');
   const [embed, setEmbed] = useState(false);
   const [gpu, setGpuState] = useState(gpuEnabled());
+  const [file, setFile] = useState(MODEL.file);
 
   const refresh = useCallback(async () => {
     setEmbed(await embedReady());
@@ -24,6 +25,7 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
 
   useEffect(() => {
     embedReady().then(setEmbed);
+    modelFileName().then(setFile);
     modelStatus().then((s) => {
       setStatus(s);
       onChanged(s);
@@ -59,7 +61,7 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.name}>{MODEL.name}</Text>
+      <Text style={styles.name}>{file.replace(/\.gguf$/i, '')}</Text>
       <Text style={styles.status}>{t(lang, label[status])}</Text>
       {progress != null && <Text style={styles.status}>{Math.round(progress * 100)}%</Text>}
       {busy && progress == null && <Text style={styles.status}>{t(lang, 'working')}</Text>}
@@ -67,7 +69,18 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
       {!busy && status !== 'ready' && (
         <>
           <Btn label={t(lang, status === 'partial' ? 'resume' : 'download')} onPress={() => run(() => downloadModel(setProgress))} />
-          <Btn label={t(lang, 'importFile')} onPress={() => run(importModelFromDevice)} />
+          <Btn
+            label={t(lang, 'importFile')}
+            onPress={() =>
+              run(async () => {
+                if (!(await importModelFromDevice())) return;
+                const f = await modelFileName();
+                setFile(f);
+                await setGpu(gpuFriendly(f)); // Q4_0·Q6_K면 GPU 자동 켜기, 아니면 끄기
+                setGpuState(gpuFriendly(f));
+              })
+            }
+          />
         </>
       )}
       {!busy && status !== 'missing' && (

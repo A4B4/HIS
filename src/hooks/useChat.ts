@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { Engine } from '../engine';
 import { mockEngine } from '../engine';
-import { finalizeReply } from '../guard';
+import { finalizeReply, withoutLead } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
 import { sense } from '../agent/MomentumSensor';
 import type { Lang } from '../i18n';
@@ -165,6 +165,17 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
         commit(msgsRef.current.map((m) => (m.sender === 'me' && !m.read ? { ...m, read: true } : m)));
         const history = msgsRef.current;
         const target = lastUserId(history);
+        // 읽고 잠깐 뒤 '입력 중…' — 생성하는 동안 화면이 멈춘 것처럼 보이지 않게 (실측 생성 7~13초)
+        const typingTimer = setTimeout(() => setTyping(true), Math.min(pre.think, 1500));
+        let lead: string | undefined; // 먼저 보낸 첫 문장
+        const onFirst = (s: string) => {
+          if (lastUserId(msgsRef.current) !== target) return; // 그 사이 그녀가 더 보냈으면 전부 읽고 다시
+          clearTimeout(typingTimer);
+          setTyping(false);
+          lead = s;
+          push({ id: uid(), sender: 'bf', text: s, ts: Date.now() });
+          setTyping(true); // 나머지 문장 입력 중
+        };
         const t0 = Date.now();
         const judgesBefore = stats.judgeCount ?? 0;
         const sentAt = history.filter((m) => m.sender === 'me').slice(-1)[0]?.ts ?? t0;
@@ -175,7 +186,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
         // 맥락 후보(우선순위): 관련 기억 > 흐름 > 말투 → 실측 속도 예산 안에서 runTurn이 선택
         const context = contextCandidates(recallMemories(await loadMemory(), userText, t0, 3, sem), moodPattern(moodLogs, t0), styleNote(history, l), l);
         // 지각 → 판단 → 실행 (src/agent)
-        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf());
+        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf(), onFirst);
         // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)
         const text = await turn()
           .catch(async (e) => {
@@ -200,14 +211,17 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
             addTrace({ ts: t0, lang: l, need: '', source: '', stance: '', directives: [], judged: false, turnMs: Date.now() - t0, error: stats.lastError });
             return finalizeReply(userText, await mockEngine.reply(history, l, ty), l);
           });
-        if (lastUserId(msgsRef.current) !== target && regen < 2) {
+        clearTimeout(typingTimer);
+        if (!lead && lastUserId(msgsRef.current) !== target && regen < 2) {
           regen++; // 생성하는 사이 그녀가 더 보냄 → 이 답은 버리고 전부 읽고 다시
+          setTyping(false);
           continue;
         }
         regen = 0;
         answered.current = target;
-        await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
-        await sendBursts(text, userText);
+        if (!lead) await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
+        setTyping(false);
+        await sendBursts(lead ? withoutLead(text, lead) : text, userText);
         const first = msgsRef.current.find((m) => m.sender === 'bf' && m.ts > sentAt);
         if (first) patchLastTrace({ firstBubbleMs: first.ts - sentAt });
       }
@@ -216,7 +230,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
       endKeepAlive();
     }
     deliverDue(); // 답장 중에 안부 시각이 지났으면 이어서
-  }, [sendBursts, commit, deliverDue]);
+  }, [sendBursts, commit, deliverDue, push]);
 
   // 복원 + 선톡 (설정 로드 후 1회)
   useEffect(() => {

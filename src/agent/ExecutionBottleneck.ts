@@ -2,7 +2,7 @@
 // → 행동(온디바이스 생성 → 가드레일: 추측 차단·단문·위기 안내). 상태 갱신(감정 기록·기억 정리·속도 학습)은 호출부(useChat·llm)가 이어서.
 // 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
-import { dropRepeats, finalizeReply } from '../guard';
+import { dropRepeats, finalizeReply, firstSentence, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import type { MbtiType } from '../persona';
@@ -17,6 +17,7 @@ export interface Turn {
   momentum: Momentum;
   strategy: Strategy;
   plan: ContextPlan;
+  streamed?: string; // 생성 중 먼저 보낸 첫 문장
 }
 
 
@@ -30,6 +31,7 @@ export async function runTurn(
   aiSense = true, // LLM 욕구 판단 사용 (엔진이 지원할 때)
   context: string | Candidate[] = '', // 판단 블록 뒤 맥락 후보: 기억·흐름·말투 (ContextBudget.contextCandidates). 위기 때는 쓰지 않음
   perf: Perf = DEFAULT_PERF, // 기기 실측 속도 → 맥락 예산·판단 여부
+  onFirst?: (sentence: string) => void, // 첫 문장이 완성되면 바로 (가드레일 통과 시)
 ): Promise<Turn> {
   // 1) 인지
   const rules = sense(userText, now);
@@ -40,10 +42,21 @@ export async function runTurn(
   const cands: Candidate[] = strategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
   const plan = planContext(strategy.note, cands, lang, perf, freshHistoryTokens(history, lang));
   // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
-  const raw = await engine.reply(history, lang, type, plan.note || undefined);
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
   const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
+  let streamed: string | undefined;
+  const onText = onFirst
+    ? (soFar: string) => {
+        if (streamed) return;
+        const s = firstSentence(soFar);
+        if (s && sentenceOk(s, evidence, recentBf)) {
+          streamed = s;
+          onFirst(s);
+        }
+      }
+    : undefined;
+  const raw = await engine.reply(history, lang, type, plan.note || undefined, onText);
   const text = dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf);
-  if (!text.trim()) throw new Error('empty reply'); // 실기기: 빈 말풍선 → 호출부가 다시 시도
-  return { text, momentum, strategy, plan };
+  if (!text.trim() && !streamed) throw new Error('empty reply'); // 실기기: 빈 말풍선 → 호출부가 다시 시도
+  return { text, momentum, strategy, plan, streamed };
 }
