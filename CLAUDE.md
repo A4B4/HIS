@@ -3,9 +3,9 @@
 @AGENTS.md
 
 ## 세션 시작 시 (필수)
-1. `git pull` 후 **`WORKLOG.md`** 읽기 → 최근 로그·`## TODO`부터 이어서 작업
+1. **`WORKLOG.md`** 읽기 → 최근 로그·`## TODO`부터 이어서 작업 (작업 원본 = 이 PC 폴더 `C:\Project\HIS2`. 클라우드 작업분을 받을 때만 `git pull`)
 2. 한 페이지 요약: `docs/OVERVIEW.md` · 흐름: `docs/ARCHITECTURE.md` · 측정: `audition/RESULTS.md`
-3. 구조 파악/영향 범위: `npm run graph` (GRAFT 대용 의존성 그래프)
+3. 구조 파악/영향 범위: **GRAFT**(`graft ask/callers/grep/skeleton`) 우선 — 사용자 요청. 보조: `npm run graph`
 
 ## 사용자 규칙
 - 답변: **한국어, 간결체**(인사·군더더기 없이 사실·결론·불릿)
@@ -18,7 +18,7 @@
 - 브랜치 → 커밋 → push → PR → 머지 (저장소 `A4B4/HIS`, 기본 브랜치 `main`)
 - 끝내기 전: `npm test` · `npm run lint` · `npx tsc --noEmit` 통과
 - 패키지 추가: `npx expo install <pkg>` (npm add 금지)
-- 폰 테스트: `install_preview.bat` (빌드·설치) → 앱 설정 > AI 모델 > **진단 파일 내보내기** JSON으로 분석
+- 폰 테스트: `install_preview.bat` (이 폴더 코드 그대로 빌드·설치, git pull 안 함 — 커밋 안 한 변경도 들어감) → 앱 설정 > AI 모델 > **진단 파일 내보내기** JSON으로 분석
 - PC 오디션: `python audition\run.py ...`, `python audition\memory.py ...` (모델: `audition\models\`)
 
 ## 로컬(Windows) 주의

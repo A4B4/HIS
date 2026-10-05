@@ -29,8 +29,7 @@ where java >nul 2>nul || goto :no_java
 set "PATH=%ANDROID_HOME%\platform-tools;%PATH%"
 echo       Android SDK: %ANDROID_HOME%
 
-echo [2/5] Updating code and installing packages
-if exist .git (where git >nul 2>nul && call git pull --ff-only)
+echo [2/5] Installing packages (builds this folder as-is, no git pull)
 call npm install --no-fund --no-audit
 if errorlevel 1 goto :fail
 

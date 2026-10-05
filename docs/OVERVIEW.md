@@ -57,6 +57,6 @@
 **기능 후보**: 카톡·LINE 대화 가져오기 UI(파서 완성, 미연결) · 위젯 · `useChat` 분리 리팩토링
 
 ## 7. 사용법 (개발자)
-- 폰 설치: `C:\Project\HIS2\install_preview.bat` (git pull·빌드·설치 자동) → 문제 시 진단 파일 업로드
+- 폰 설치: `C:\Project\HIS2\install_preview.bat` (이 폴더 코드 그대로 빌드·설치) → 문제 시 진단 파일 업로드
 - PC 오디션: `python audition\run.py ...`, `python audition\memory.py ...`
 - 이 저장소에서: `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run graph`
