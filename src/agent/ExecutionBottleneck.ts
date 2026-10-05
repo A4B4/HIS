@@ -2,7 +2,7 @@
 // → 행동(온디바이스 생성 → 가드레일: 추측 차단·단문·위기 안내). 상태 갱신(감정 기록·기억 정리·속도 학습)은 호출부(useChat·llm)가 이어서.
 // 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
-import { dropRepeats, finalizeReply, firstSentence, sentenceOk } from '../guard';
+import { dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import type { MbtiType } from '../persona';
@@ -49,7 +49,7 @@ export async function runTurn(
     ? (soFar: string) => {
         if (streamed) return;
         const s = firstSentence(soFar);
-        if (s && sentenceOk(s, evidence, recentBf)) {
+        if (s && sentenceOk(s, evidence, recentBf, lang)) {
           streamed = s;
           onFirst(s);
         }
@@ -57,6 +57,7 @@ export async function runTurn(
     : undefined;
   const raw = await engine.reply(history, lang, type, plan.note || undefined, onText);
   const text = dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf);
-  if (!text.trim() && !streamed) throw new Error('empty reply'); // 실기기: 빈 말풍선 → 호출부가 다시 시도
+  if (!text.trim() && !streamed) throw new Error('empty reply');
+  if (looksGarbled(text, lang)) throw new Error('garbled reply'); // 깨진 출력은 보내지 않음 → 호출부가 다시 시도 // 실기기: 빈 말풍선 → 호출부가 다시 시도
   return { text, momentum, strategy, plan, streamed };
 }

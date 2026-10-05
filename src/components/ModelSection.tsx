@@ -111,7 +111,8 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
       )}
       {!!stats.lastError && <Text style={styles.error}>{`last error: ${stats.lastError}`}</Text>}
       {perf.length > 0 && <Text style={styles.perf}>{`${t(lang, 'perf')}: ${perf.join(' · ')}`}</Text>}
-      {!busy && status === 'ready' && (
+      {!busy && status === 'ready' && !gpuFriendly(file) && <Text style={styles.sub}>{t(lang, 'gpuNeedsQ40')}</Text>}
+      {!busy && status === 'ready' && gpuFriendly(file) && (
         <Btn
           label={`${t(lang, 'gpuAccel')}: ${t(lang, gpu ? 'on' : 'off')}`}
           onPress={() => run(async () => (await setGpu(!gpu), setGpuState(!gpu)))}

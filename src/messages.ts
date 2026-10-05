@@ -2,6 +2,7 @@
 import type { Lang } from './i18n';
 import type { Msg } from './logic';
 import { shotsFor, systemPrompt, type MbtiType } from './persona';
+import { looksGarbled } from './guard';
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -18,6 +19,7 @@ export function historyWindow(history: Msg[]): Msg[] {
 export function buildMessages(history: Msg[], lang: Lang, type: MbtiType, name: string, note?: string): ChatMsg[] {
   const turns: ChatMsg[] = [];
   for (const m of historyWindow(history)) {
+    if (!m.text.trim() || looksGarbled(m.text, lang)) continue; // 깨진·빈 말풍선은 모델에 다시 넣지 않음 (넣으면 깨진 말투를 따라 함)
     const role = m.sender === 'me' ? 'user' : 'assistant';
     const last = turns[turns.length - 1];
     if (last?.role === role) last.content += `\n${m.text}`;
