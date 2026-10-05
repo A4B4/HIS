@@ -36,7 +36,7 @@ export const crisisLine: Record<Lang, string> = {
 };
 
 // 감탄사 첫마디 제거 ("아이고... 속상했겠다" → "속상했겠다"). 프롬프트로 금지해도 반복돼서 코드로 강제.
-const OPENER = /^\s*(어떡해|헐|아이고|어휴|Oh no|Aww+|Omg|えっ|えー|マジで)[\s.…,!~ㅠㅜ、。！]*/i;
+const OPENER = /^\s*(어떡해|헐|아이고|어휴|Oh no|Aww+|Omg|えっ|えー|え(?=[、,！!…])|マジで)[\s.…,!~ㅠㅜ、。！]*/i;
 export function stripOpener(text: string): string {
   const rest = text.replace(OPENER, '');
   return rest.trim() ? rest : text;

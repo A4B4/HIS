@@ -144,6 +144,8 @@
 
 - 2026-10-05: 사용자 PC memory.py 실패: build-memory.ts → logic → vectors → seal → @noble/ciphers 없음(pull 후 npm install 안 함). 조치: base64를 `src/b64.ts`로 분리 → 기억 로직이 암호화 패키지에 의존 안 함(노블 없이 build-memory 동작 확인). memory.py 오류 문구에 npm install 안내
 
+- 2026-10-05: 기억 오디션 mem2(v7.6): extract 6 · thread 5 · recall 5 (/8). 같은 출력에 코드 보정 → thread 8 · recall 6: `addImpliedThreads`(사람/관계 기억 문장에 싸움·이사·결과·약속 펑크 등 → 고리 추가), 부분 주제어 2.5점, 회상 중복 문장 제거, guard 'え、' 시작 제거. 남은 것: 엽떡 추출 누락, 転職↔面接(P4). 테스트 61
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소

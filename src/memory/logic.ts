@@ -34,13 +34,24 @@ const MAX_ITEMS = 300;
 const DAY = 86_400_000;
 export const emptyStore = (): MemoryStore => ({ items: [], reflectedUpTo: 0 });
 
+// 모델이 상황을 사람 기억 안에만 적고 고리(thread)를 빠뜨리는 경우 보완 (오디션 mem2: 싸움·이사·약속 펑크 3/8 누락)
+const THREAD_CUE =
+  /싸웠|싸움|다퉜|연락\s?안|화해|아파|아프|결과|기다|면접|이사|헤어|fight|fought|argu|not talking|moving out|sick|waiting|results|interview|break ?up|喧嘩|けんか|話してない|すっぽか|結果|待って|面接|引っ越|別れ/i;
+export function addImpliedThreads(ex: Extracted): Extracted {
+  const has = (k: string) => ex.memories.some((m) => m.kind === 'thread' && m.key.trim().toLowerCase() === k.trim().toLowerCase());
+  const extra = ex.memories
+    .filter((m) => (m.kind === 'person' || m.kind === 'relationship') && THREAD_CUE.test(m.text) && !has(m.key))
+    .map((m) => ({ ...m, kind: 'thread' as const }));
+  return extra.length ? { ...ex, memories: [...ex.memories, ...extra] } : ex;
+}
+
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 // 추출 결과 합치기: 같은 종류·주제어면 갱신, 결말 난 고리는 닫음, 오래되고 가벼운 것부터 정리.
 export function mergeMemories(store: MemoryStore, ex: Extracted, now: number): MemoryStore {
   const items = store.items.map((m) => ({ ...m }));
-  for (const n of ex.memories) {
+  for (const n of addImpliedThreads(ex).memories) {
     const key = n.key.trim();
     const text = n.text.trim();
     if (!key || !text) continue;
@@ -69,15 +80,15 @@ function grams(s: string): Set<string> {
   return out;
 }
 
-// 주제어 일치: 그대로 포함 3점, 부분 일치(주제어가 "親友のゆき"·"이직 면접"처럼 길 때 핵심어 2글자+ 또는 영단어 4자+) 2점
+// 주제어 일치: 그대로 포함 3점, 부분 일치(주제어가 "親友のゆき"·"이직 면접"처럼 길 때 핵심어 2글자+ 또는 영단어 4자+) 2.5점 → 중요도 2 이상이면 꺼냄
 export function keyMatch(key: string, text: string): number {
   const k = key.toLowerCase().trim();
   const t = text.toLowerCase();
   if (k.length >= 2 && t.includes(k)) return 3;
-  for (const w of k.match(/[a-z]{4,}/g) ?? []) if (t.includes(w)) return 2;
+  for (const w of k.match(/[a-z]{4,}/g) ?? []) if (t.includes(w)) return 2.5;
   const cjk = k.replace(/[^\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, ' ');
   for (const w of cjk.split(' ').filter((x) => x.length >= 2))
-    for (let n = Math.min(w.length, 4); n >= 2; n--) for (let i = 0; i + n <= w.length; i++) if (t.includes(w.slice(i, i + n))) return n >= 3 ? 3 : 2;
+    for (let n = Math.min(w.length, 4); n >= 2; n--) for (let i = 0; i + n <= w.length; i++) if (t.includes(w.slice(i, i + n))) return n >= 3 ? 3 : 2.5;
   return 0;
 }
 
@@ -98,8 +109,9 @@ export function recallMemories(store: MemoryStore, text: string, now: number, k 
     .map((m) => ({ m, s: scoreMemory(m, text, now) + bonus(m) }))
     .filter((x) => x.s >= 3)
     .sort((a, b) => b.s - a.s)
-    .slice(0, k)
-    .map((x) => x.m);
+    .map((x) => x.m)
+    .filter((m, i, all) => all.findIndex((o) => o.text === m.text) === i) // 같은 문장(사람+고리로 중복 저장) 한 번만
+    .slice(0, k);
 }
 
 export function memoryNote(list: Memory[], lang: Lang): string {
