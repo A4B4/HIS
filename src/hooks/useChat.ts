@@ -66,7 +66,8 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
   const push = useCallback((m: Msg) => commit([...msgsRef.current, m]), [commit]);
 
   const sendBursts = useCallback(async (text: string, userText = '') => {
-    const parts = splitIntoBubbles(text);
+    const parts = splitIntoBubbles(text).filter((p) => p.trim()); // 빈 말풍선 금지 (실기기에서 발생)
+    if (!parts.length) return;
     const plan = planPacing(userText, parts);
     for (let i = 0; i < parts.length; i++) {
       setTyping(true);

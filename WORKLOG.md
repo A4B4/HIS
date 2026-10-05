@@ -171,6 +171,8 @@
 
 - 2026-10-05: **첫 진단 파일 분석**(S25 Ultra SM-S938N, Android 17, v8.1, 11턴). 실측: load 7.7초, warm 0.28초(세션 재사용 OK), 프롬프트 34.6 tok/s(CPU), 생성 10.5~13.6 tok/s, LLM 판단 18초 → 자동으로 규칙만(설계대로), 턴당 새 프롬프트 384~528토큰 = 11~17초(**최대 병목**), 첫 말풍선 16~19초, 백그라운드 중 1건 167초(프리저, 이후 keepAlive로 수정). 대화: 화제 돌리기 성공("아까 운동 얘기… 어떤 운동 했어?"), dig 작동(마지막 세트·등 운동 질문). 버그: ① 답장 전송 중 온 메시지 → 목록 끝이 남친 말풍선 → userText '' → 엉뚱한 답·proactive 표시·연속 답장 ② "난 요즘 바빠서" 핑계 ③ few-shot("발표 망쳤어", "남사친 선물")이 기억으로 저장 ④ "응." 단독 시작. 조치 v8.2: 대화 창 8개 단위 이동(historyWindow, KV 캐시 재사용) + 지침 축약(ko 판단 블록 543→285자) / unansweredText(답한 메시지 이후 그녀 말 전부) + 생성 중 새 메시지 오면 버리고 재생성(최대 2회) / dropBusyExcuses / reflect 지시 "예시 대화는 그녀 아님" + dropShotEchoes / OPENER에 '응.' / GPU 가속 실험 토글(OpenCL n_gpu_layers 99, 속도 재학습). 테스트 72. 기대: 턴당 새 프롬프트 ~150~250토큰 → 프롬프트 5~7초
 
+- 2026-10-05: **진단 2차(v8.2, 13턴)**: 새 프롬프트 199~380토큰(이전 384~528) → 프롬프트 5.3~10초, 답장 준비 7~13초(약 40% 단축). 백그라운드 의심 2건(77초·251초, 생성 5.5 tok/s). 오류: ① "Cannot read property 'catch' of undefined" — llama.rn JSI(stopCompletion·load/saveSession)가 Promise 아닌 값 반환, GPU 전환 후 재로드 중 겹침 ② 빈 말풍선(생성 0토큰) ③ 판단 출력이 Gemma 생각 채널("<|channel>thought…") — json_schema·enable_thinking false에도, 27초 ④ GPU 켰는데 gpu:false ⑤ "오늘 노는 날인 거 알았니?" 질문 회피 ⑥ 빵집 질문 3연속 → 짧은 답 → 화제 전환. 조치 v8.3: quiet() 래퍼 / guard.cleanModelText(생각 채널 제거, 미완이면 '' → 재시도) / 빈 답장 throw → 재시도, 빈 말풍선 차단 / stats.gpuReason(reasonNoGPU)·stats.fgs(keepAlive 상태) 진단 / base "질문엔 먼저 바로 답, 모르면 모른다고" / TopicTracker terse(직전에 그가 물었는데 8자 이하 답 → waning). 테스트 73
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소

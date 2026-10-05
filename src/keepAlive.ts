@@ -4,6 +4,7 @@
 import { AppState, Platform } from 'react-native';
 import type { Lang } from './i18n';
 import { t } from './i18n';
+import { stats } from './llm';
 
 const MAX_MS = 170_000; // shortService 3분 제한보다 먼저 정지
 let depth = 0;
@@ -13,7 +14,11 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 export async function beginKeepAlive(lang: Lang): Promise<void> {
   if (Platform.OS !== 'android') return;
   depth++;
-  if (depth > 1 || AppState.currentState !== 'active') return;
+  if (depth > 1) return;
+  if (AppState.currentState !== 'active') {
+    stats.fgs = 'skipped (background)';
+    return;
+  }
   try {
     const BackgroundService = (await import('react-native-background-actions')).default;
     if (BackgroundService.isRunning()) return;
@@ -26,7 +31,10 @@ export async function beginKeepAlive(lang: Lang): Promise<void> {
       foregroundServiceType: ['shortService'],
     });
     timer = setTimeout(() => void stopNow(), MAX_MS);
-  } catch {}
+    stats.fgs = 'on';
+  } catch (e) {
+    stats.fgs = `error: ${String((e as Error)?.message ?? e)}`; // 진단 파일에 기록
+  }
 }
 
 async function stopNow() {

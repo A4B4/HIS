@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import type { Engine } from './engine';
 import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
+import { cleanModelText } from './guard';
 import { embedPath, embedReady, modelPath, sessionPath } from './model';
 import type { MbtiType } from './persona';
 import { DEFAULT_PERF, updatePerf, type Perf } from './agent/ContextBudget';
@@ -26,6 +27,8 @@ export interface LlmStats {
   judgeCount?: number; // LLM 판단 호출 누적 (진단용)
   lastNeed?: string; // 마지막 판단 (설정 화면 표시용)
   lastError?: string;
+  gpuReason?: string; // GPU 미사용 이유
+  fgs?: string; // 백그라운드 유지 서비스 상태 (진단)
 }
 
 export const stats: LlmStats = {};
@@ -54,15 +57,18 @@ async function loadGpu() {
 }
 export async function setGpu(on: boolean) {
   gpuOn = on;
-  await (await import('./kv')).setItem(GPU_KEY, on ? '1' : '0').catch(() => {});
+  await quiet(async () => (await import('./kv')).setItem(GPU_KEY, on ? '1' : '0'));
   await unloadLlm(); // 다음 답장 때 새 설정으로 다시 로드
   perf = { ...DEFAULT_PERF }; // 속도가 달라지므로 다시 학습
 }
 
 function learnPerf(s: Parameters<typeof updatePerf>[1]) {
   perf = updatePerf(perf, s);
-  import('./kv').then((kv) => kv.setItem(PERF_KEY, JSON.stringify(perf))).catch(() => {});
+  quiet(async () => (await import('./kv')).setItem(PERF_KEY, JSON.stringify(perf)));
 }
+
+// llama.rn JSI 함수는 Promise가 아닌 값을 돌려줄 때가 있음 → .catch를 바로 붙이면 "Cannot read property 'catch' of undefined" (실기기 GPU 전환 때 발생)
+const quiet = (fn: () => unknown) => Promise.resolve().then(fn).catch(() => {});
 
 const STOP = ['<end_of_turn>', '<eos>', '<|im_end|>', '<|endoftext|>'];
 
@@ -91,6 +97,7 @@ export async function loadLlm(): Promise<LlamaContext> {
     });
     stats.loadMs = Date.now() - t0;
     stats.gpu = c.gpu;
+    stats.gpuReason = c.gpu ? undefined : c.reasonNoGPU || undefined; // GPU를 켰는데 안 쓰이는 이유 (진단)
     ctx = c;
     return c;
   })();
@@ -140,7 +147,10 @@ let fgWaiting = 0; // 대기 중인 답장 수
 function run<T>(fn: (c: LlamaContext) => Promise<T>, background = false): Promise<T> {
   if (!background) {
     fgWaiting++;
-    if (bgActive && ctx) ctx.stopCompletion().catch(() => {}); // 답장 우선
+    if (bgActive && ctx) {
+      const c = ctx;
+      quiet(() => c.stopCompletion()); // 답장 우선
+    }
   }
   const next = chain.then(async () => {
     if (background && fgWaiting > 0) throw new Error('preempted');
@@ -159,9 +169,9 @@ function run<T>(fn: (c: LlamaContext) => Promise<T>, background = false): Promis
 // 앱을 다시 열 때 고정 프롬프트 계산을 건너뛰도록 KV 상태를 파일로 보관
 async function warmContext(c: LlamaContext, lang: Lang, type: MbtiType, name: string) {
   const t0 = Date.now();
-  await c.loadSession(sessionPath()).catch(() => {}); // 없거나 설정이 바뀌었으면 무시 (앞부분 불일치 → 자동 재계산)
+  await quiet(() => c.loadSession(sessionPath())); // 없거나 설정이 바뀌었으면 무시 (앞부분 불일치 → 자동 재계산)
   await c.completion({ messages: buildMessages([], lang, type, name, '…'), n_predict: 1, stop: STOP, enable_thinking: false });
-  await c.saveSession(sessionPath()).catch(() => {});
+  await quiet(() => c.saveSession(sessionPath()));
   stats.warmMs = Date.now() - t0;
 }
 
@@ -184,7 +194,7 @@ export function createLlamaEngine(name: () => string): Engine {
         predicted: t.predicted_n,
       });
       learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms });
-      return res.text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      return cleanModelText(res.text);
     },
     async judge(history, lang, type, instruction, schema) {
       const t0 = Date.now();
@@ -199,8 +209,8 @@ export function createLlamaEngine(name: () => string): Engine {
       stats.judgeMs = Date.now() - t0;
       stats.judgeCount = (stats.judgeCount ?? 0) + 1;
       learnPerf({ judgeMs: stats.judgeMs });
-      stats.lastNeed = res.text;
-      return res.text;
+      stats.lastNeed = res.text.slice(0, 200);
+      return cleanModelText(res.text);
     },
     async structured(messages: ChatMsg[], schema, { nPredict, background }) {
       const t0 = Date.now();
@@ -218,7 +228,7 @@ export function createLlamaEngine(name: () => string): Engine {
       );
       if (res.interrupted) throw new Error('preempted');
       if (background) stats.reflectMs = Date.now() - t0;
-      return res.text;
+      return cleanModelText(res.text);
     },
     async embed(text, kind) {
       const c = await loadEmbed();

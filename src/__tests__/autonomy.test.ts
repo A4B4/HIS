@@ -108,3 +108,18 @@ test('real chat fixes (diag 2026-10-05): unanswered text, busy excuses, few-shot
   const ex = dropShotEchoes({ memories: [{ kind: 'thread', key: '발표', text: '발표 완전 망쳤어', weight: 3 }, { kind: 'like', key: '턱걸이', text: '턱걸이로 등 운동하는 걸 좋아함', weight: 2 }], resolved: [] }, 'ko');
   assert.deepEqual(ex.memories.map((m) => m.key), ['턱걸이']);
 });
+
+test('diag2 fixes: thought channel cleanup, terse reply stops questioning', async () => {
+  const { cleanModelText } = await import('../guard');
+  assert.equal(cleanModelText('<|channel>thought\nThe user said...<channel|>{"need":"playful","about_him":false}'), '{"need":"playful","about_him":false}');
+  assert.equal(cleanModelText("<|channel>thought\nThe user's last message was"), ''); // 생각만 하다 잘림 → 다시 시도
+  assert.equal(cleanModelText('<think>x</think>개운하다니 다행이다.'), '개운하다니 다행이다.');
+  const { topicFlow } = await import('../agent/TopicTracker');
+  const h: Msg[] = [
+    { id: '1', sender: 'me', text: '식빵 먹었어, 요 앞에 맛난 빵집이 있더라구', ts: 1 },
+    { id: '2', sender: 'bf', text: '그 빵집에서 혹시 다른 것도 눈에 들어온 거 없어?', ts: 2 },
+    { id: '3', sender: 'me', text: '없는거같아', ts: 3 },
+  ];
+  assert.equal(topicFlow(h, '없는거같아').waning, true);
+  assert.equal(topicFlow(h, '아 턱걸이하고 오니 노곤하넹 낮잠이나 잘까').waning, false);
+});

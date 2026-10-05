@@ -92,3 +92,13 @@ export function finalizeReply(userText: string, reply: string, lang: Lang, evide
   const hasHotline = /109|988|0120-?061-?338/.test(out);
   return crisis && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;
 }
+
+// Gemma 4가 생각 채널(<|channel>thought …)을 내보내는 경우 정리. 생각이 끝나지 않고 잘렸으면 빈 문자열 → 호출부가 다시 시도
+export function cleanModelText(text: string): string {
+  let t = text.replace(/<think>[\s\S]*?<\/think>/g, '');
+  if (t.includes('<|channel>')) {
+    const end = t.lastIndexOf('<channel|>');
+    t = end >= 0 ? t.slice(end + '<channel|>'.length) : '';
+  }
+  return t.replace(/<\|?[a-z_]+\|?>/g, '').trim();
+}
