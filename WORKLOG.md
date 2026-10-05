@@ -164,6 +164,8 @@
 
 - 2026-10-05: v8.1 화제 돌리기 화법 변경(사용자 요청): "그런 얘기보다 지금은 우리 둘 얘기에 더 집중하고 싶다"를 다정·살짝 애교로 → 직전 화제로 복귀. base 규칙도 동일 표현. 예시 문장은 "네 말로 바꿔서" 명시(복사 방지, 반복은 dropRepeats가 제거)
 
+- 2026-10-05: 사용자 제보 "입력 시 하단 대화 안 보임": 엣지투엣지(edgeToEdgeEnabled=true)라 adjustResize 무효 → KeyboardAvoidingView behavior Android도 'padding' + keyboardDidShow 시 scrollToEnd. 기기 확인 필요(키보드 위 빈 공간 과다 시 keyboardVerticalOffset 조정)
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
