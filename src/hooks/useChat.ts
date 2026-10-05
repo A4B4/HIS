@@ -21,6 +21,7 @@ import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
 import { styleNote } from '../style';
 import { addTrace, clearTrace, patchLastTrace } from '../trace';
+import { beginKeepAlive, endKeepAlive } from '../keepAlive';
 import { clearMemory, loadMemory, loadVectors, markAsked, reflectPending } from '../memory/store';
 import { recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
@@ -156,6 +157,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
   const respond = useCallback(async () => {
     if (busy.current) return; // 진행 중인 루프가 끝날 때 새 메시지를 확인함
     busy.current = true;
+    beginKeepAlive(opts.current.lang); // 홈으로 나가도 답장 생성·알림이 이어지게 (Android, 최대 3분)
     try {
       while (lastUserId(msgsRef.current) && lastUserId(msgsRef.current) !== answered.current) {
         const { engine: eng, lang: l, type: ty } = opts.current;
@@ -207,6 +209,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
       }
     } finally {
       busy.current = false;
+      endKeepAlive();
     }
     deliverDue(); // 답장 중에 안부 시각이 지났으면 이어서
   }, [sendBursts, commit, deliverDue]);
