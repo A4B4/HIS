@@ -4,6 +4,7 @@ rem HIS preview app: build an APK on this PC and install it on an Android phone 
 rem No Expo account, no dev server. The app runs on its own after install.
 rem Usage: install_preview.bat           local build (needs Android Studio) + install
 rem        install_preview.bat install   install the last built APK only
+rem        install_preview.bat clean     regenerate the android folder, then build + install
 rem        install_preview.bat eas       build on Expo cloud instead (needs Expo account, no Android Studio)
 cd /d "%~dp0"
 title HIS preview install
@@ -35,13 +36,27 @@ if errorlevel 1 goto :fail
 
 echo [3/5] Generating Android project
 set "CI=1"
+rem Regenerate android\ only when native config changed (app.json, package.json, plugins, assets).
+rem prebuild --clean wipes the app's C++ (new arch) and Gradle outputs, so running it every time recompiles everything.
+set "HASH="
+for /f "usebackq delims=" %%h in (`powershell -NoProfile -Command "(@('app.json','package.json') + @(Get-ChildItem plugins,assets -File | ForEach-Object FullName) | ForEach-Object { (Get-FileHash $_ -Algorithm MD5).Hash }) -join ''"`) do set "HASH=%%h"
+set "OLD="
+if exist "android\.prebuild-hash" set /p OLD=<"android\.prebuild-hash"
+if /i "%~1"=="clean" set "OLD="
+if defined HASH if "%OLD%"=="%HASH%" goto :prebuilt
 call npx --yes expo prebuild -p android --no-install --clean
 if errorlevel 1 goto :fail
+if defined HASH >"android\.prebuild-hash" echo %HASH%
+goto :build
+:prebuilt
+echo       Native config unchanged - reusing android folder. Force regenerate: install_preview.bat clean
+:build
 
 echo [4/5] Building APK. First build compiles llama.cpp and can take 20-40 minutes.
 rem Variants: base + armv8 fallback + dotprod + dotprod/i8mm (CPU) + dotprod/i8mm/OpenCL (Adreno GPU; Hexagon part needs the Qualcomm SDK, skipped if absent)
+rem --build-cache: Java/Kotlin/dex outputs are restored from ~/.gradle after the android folder is regenerated
 pushd android
-call gradlew.bat assembleRelease "-PrnllamaVariants=rnllama,rnllama_v8,rnllama_v8_2_dotprod,rnllama_v8_2_dotprod_i8mm,rnllama_v8_2_dotprod_i8mm_hexagon_opencl"
+call gradlew.bat assembleRelease --build-cache "-PrnllamaVariants=rnllama,rnllama_v8,rnllama_v8_2_dotprod,rnllama_v8_2_dotprod_i8mm,rnllama_v8_2_dotprod_i8mm_hexagon_opencl"
 set "RC=%ERRORLEVEL%"
 popd
 if not "%RC%"=="0" goto :fail
