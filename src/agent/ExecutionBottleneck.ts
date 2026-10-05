@@ -2,10 +2,10 @@
 // → 행동(온디바이스 생성 → 가드레일: 추측 차단·단문·위기 안내). 상태 갱신(감정 기록·기억 정리·속도 학습)은 호출부(useChat·llm)가 이어서.
 // 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
-import { dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
+import { dropRepeatProbe, dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
-import type { MbtiType } from '../persona';
+import { callNameLine, type MbtiType } from '../persona';
 import { sense, withInertia, type Momentum } from './MomentumSensor';
 import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
 import { regulate, type Strategy } from './CognitiveRegulator';
@@ -43,10 +43,11 @@ export async function runTurn(
   // 2) 추론: 태세·지침 + 예산 안의 맥락
   const strategy = regulate(momentum, lang, topicFlow(history, userText));
   const cands: Candidate[] = strategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
-  const plan = planContext(strategy.note, cands, lang, perf, freshHistoryTokens(history, lang));
+  const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
+  const mandatory = [strategy.note, callNameLine(lang, recentBf)].filter(Boolean).join('\n'); // 한동안 이름을 안 불렀으면 이번에 부르기
+  const plan = planContext(mandatory, cands, lang, perf, freshHistoryTokens(history, lang));
   // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
-  const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
   let streamed: string | undefined;
   const onText = onFirst
     ? (soFar: string) => {
@@ -59,7 +60,7 @@ export async function runTurn(
       }
     : undefined;
   const raw = await engine.reply(history, lang, type, plan.note || undefined, onText);
-  const text = dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf);
+  const text = dropRepeatProbe(dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf), recentBf);
   if (!text.trim() && !streamed) throw new Error('empty reply');
   if (looksGarbled(text, lang)) throw new Error('garbled reply'); // 깨진 출력은 보내지 않음 → 호출부가 다시 시도 // 실기기: 빈 말풍선 → 호출부가 다시 시도
   return { text, momentum, strategy, plan, streamed };

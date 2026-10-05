@@ -31,6 +31,13 @@ const UNLOAD_AFTER_MS = 5 * 60_000; // 앱을 떠나고 5분 지나면 모델(4.
 // 그녀가 입력 중이면(마지막 키 입력 2.5초 이내) 생성을 시작하지 않음 — 연달아 보낼 때 생성→폐기→재생성 반복 방지
 // 실측(진단 4차): 3개 연속 전송 → 재생성으로 첫 말풍선 54~191초
 const COMPOSE_HOLD_MS = 2500;
+// 말이 이어지는 꼴로 끝났으면("~다가도", "참 이게", "근데,") 다음 말풍선을 조금 더 기다림 (실사용: 끊어 보내는 중간에 엉뚱한 답)
+const UNFINISHED = /(는데|은데|인데|던데|다가도?|지만|니까|면서|하고|이게|그게|근데|그래서|그러니까|[,，、…~]|\.{2,}|\band|\bbut|\bso|\bbecause|けど|から|って|し)$/i;
+const UNFINISHED_MS = 6000;
+const stillTalking = (list: Msg[]) => {
+  const m = [...list].reverse().find((x) => x.sender === 'me');
+  return !!m && Date.now() - m.ts < UNFINISHED_MS && UNFINISHED.test(m.text.trim());
+};
 const uid = () => Math.random().toString(36).slice(2);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -165,7 +172,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     let regen = 0; // 생성 중 새 메시지가 오면 버리고 다시 (최대 2번) — 사람처럼 다 읽고 한 번에 답
     try {
       while (lastUserId(msgsRef.current) && lastUserId(msgsRef.current) !== answered.current) {
-        while (Date.now() - lastKey.current < COMPOSE_HOLD_MS) await wait(300); // 다 보낼 때까지 기다렸다가 한 번에
+        while (Date.now() - lastKey.current < COMPOSE_HOLD_MS || stillTalking(msgsRef.current)) await wait(300); // 다 보낼 때까지 기다렸다가 한 번에
         const { engine: eng, lang: l, type: ty } = opts.current;
         const userText = unansweredText(msgsRef.current, answered.current) || unansweredText(msgsRef.current.slice(-1));
         const pre = planPacing(userText, [], Math.random, sense(userText).intensity);

@@ -7,7 +7,7 @@ import prompts from './prompts.json';
 import { getPerf, stats } from './llm';
 import { MODEL, modelStatus, embedReady, modelFileName } from './model';
 import { loadTrace } from './trace';
-import { loadMsgs } from './storage';
+import { loadMsgs, loadSettings } from './storage';
 import { loadMemory } from './memory/store';
 
 export async function exportDiagnostics(): Promise<void> {
@@ -18,6 +18,7 @@ export async function exportDiagnostics(): Promise<void> {
     prompt: prompts.version,
     device: { os: Platform.OS, version: Platform.Version, constants: (Platform as unknown as { constants?: object }).constants },
     model: { name: MODEL.name, file: await modelFileName(), status: await modelStatus(), embed: await embedReady() },
+    userName: (await loadSettings()).userName, // 이름 부르기 확인용
     perf: getPerf(),
     stats,
     trace: await loadTrace(),

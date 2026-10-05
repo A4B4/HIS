@@ -47,8 +47,15 @@ export function koCall(name: string): { voc: string; subj: string } {
 export function systemPrompt(lang: Lang, type: MbtiType, name = ''): string {
   const n = name ? { ko: `이름: ${name}.`, en: `Your name: ${name}.`, ja: `名前: ${name}。` }[lang] : '';
   const k = koCall(herName);
-  const her = herName ? (prompts.her_name as Record<Lang, string>)[lang].replace(/\{name\}/g, herName).replace('{voc}', k.voc).replace('{subj}', k.subj) : '';
+  let her = herName ? (prompts.her_name as Record<Lang, string>)[lang].replace(/\{name\}/g, herName).replace('{voc}', k.voc).replace('{subj}', k.subj) : '';
+  if (herName === '자기') her = her.replace(/\s*"자기"는 가끔만\.$/, ''); // 이름 대신 '자기'를 골랐으면 "가끔만"과 충돌 (실기기: 한 번도 안 부름)
   return [base[lang], types[type].prompt[lang], n, her].filter(Boolean).join('\n');
+}
+
+// 이름 부르기 박자: 최근 남친 말풍선 6개에 이름이 없으면 이번 답장에서 부르게 (4B는 system의 '자주 불러'를 거의 안 지킴 — 진단 5차 25턴 0회)
+export function callNameLine(lang: Lang, recentBf: string[]): string {
+  if (!herName || recentBf.slice(-6).some((t) => t.includes(herName))) return '';
+  return (prompts.call_name as Record<Lang, string>)[lang].replace('{voc}', koCall(herName).voc).replace('{name}', herName);
 }
 
 // 이름 묻기 (이름 미설정 시 한 번). 마지막 말풍선이 질문 — 그녀의 다음 메시지에서 이름을 꺼냄

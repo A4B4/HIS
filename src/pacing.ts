@@ -22,7 +22,7 @@ export const PROFILES: Record<Mood, Profile> = {
 };
 
 // 간단한 키워드 분류 (ko/en/ja). LLM 호출 없이 즉시 판단.
-const HEAVY = /속상|서운|억울|우울|외로|허전|힘들|지쳐|지친|울었|울고|눈물|짜증|화나|불안|무서|아파|상처|싸웠|헤어|혼났|혼나|뭐라 했|놓고 싶|의미를 모르|잠이 안|이상한 생각|떨려|망쳤|sad|upset|hurt|cry|cried|lonely|empty|anxious|scared|exhausted|depress|fight|broke up|scolded|give up|can'?t sleep|dark places|悲し|寂し|辛い|つらい|しんど|泣|不安|怖|疲れ|ケンカ|別れ|怒られ|投げ出|眠れない|痛い/i;
+const HEAVY = /속상|서운|억울|우울|마음이\s?(늘\s?|항상\s?)?(안\s?좋|불편|무거)|실망|자괴|후회|disappointed|regret|がっかり|後悔|외로|허전|힘들|지쳐|지친|울었|울고|눈물|짜증|화나|불안|무서|아파|상처|싸웠|헤어|혼났|혼나|뭐라 했|놓고 싶|의미를 모르|잠이 안|이상한 생각|떨려|망쳤|sad|upset|hurt|cry|cried|lonely|empty|anxious|scared|exhausted|depress|fight|broke up|scolded|give up|can'?t sleep|dark places|悲し|寂し|辛い|つらい|しんど|泣|不安|怖|疲れ|ケンカ|別れ|怒られ|投げ出|眠れない|痛い/i;
 const EXCITED = /합격|붙었|대박|최고|신나|ㅋㅋㅋ|!!|yay|omg|passed|got the job|so happy|やった|最高|合格|嬉しい|！！/i;
 
 export function classifyMood(userText: string): Mood {

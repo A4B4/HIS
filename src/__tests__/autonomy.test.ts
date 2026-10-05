@@ -71,7 +71,7 @@ test('topic flow (real test chat 2026-10-05): invite → dig, two short acks →
   const h = (texts: [string, string][]): Msg[] => texts.map(([s, text], i) => ({ id: String(i), sender: s as Msg['sender'], text, ts: i }));
   const invite = '컨디션 양호하비, 내가 무슨 운동했는지 궁금하니?';
   const f = topicFlow(h([['me', '오늘 운동하고 왔어'], ['bf', '멋있다'], ['me', invite]]), invite);
-  assert.deepEqual(f, { invite: true, waning: false, anchor: '오늘 운동하고 왔어' });
+  assert.deepEqual(f, { invite: true, waning: false, anchor: '오늘 운동하고 왔어', asked: false });
   assert.ok(regulate(sense(invite), 'ko', f).directives.includes('dig'));
   const w = topicFlow(h([['me', '응'], ['bf', '그랬구나'], ['me', 'ㅇㅇ']]), 'ㅇㅇ');
   assert.equal(w.waning, true);
@@ -198,4 +198,32 @@ test('emotional inertia: short acks after heavy talk keep the heavy need', () =>
   assert.notEqual(run('됐어').source, 'inertia'); // 진짜 서운함 신호는 그대로
   assert.notEqual(run('응', [{ text: '오늘 친구랑 카페 갔다가 새로 생긴 빵집도 가봤어', ts: now - 60_000 }, ...heavy]).source, 'inertia'); // 그 사이 다른 화제
   assert.equal(run('응', [{ text: '진짜 죽고 싶어', ts: now - 60_000 }]).need, 'crisis');
+});
+
+test('diag 5: question cadence, self-blame words, invented witness, name cadence', async () => {
+  const { dropRepeatProbe, dropInvented } = await import('../guard');
+  const { regulate } = await import('../agent/CognitiveRegulator');
+  const { topicFlow } = await import('../agent/TopicTracker');
+  const { callNameLine, setHerName } = await import('../persona');
+  // 실제 대화: 캐묻는 질문 연발 → 이미 물었으면 끝 질문 제거
+  const recent = ['그 간사하다는 느낌, 어떤 순간에 제일 강하게 들었어?'];
+  assert.equal(dropRepeatProbe('자긍심에 스크래치가 났다는 말이 와닿는다.\n혹시 어떤 상황에서 그런 생각이 제일 많이 들었어?', recent), '자긍심에 스크래치가 났다는 말이 와닿는다.');
+  assert.equal(dropRepeatProbe('그랬구나.\n어떤 상황이었어?', ['맛있었겠다!']), '그랬구나.\n어떤 상황이었어?'); // 처음 묻는 건 그대로
+  assert.equal(dropInvented('진짜 대단하다.\n네가 그동안 얼마나 치밀하게 준비했는지 내가 다 지켜봤어.\n시험 언제야?'), '진짜 대단하다.\n시험 언제야?');
+  // 자책 표현 → 안심 (실제 문장)
+  for (const t of ['나 바보같지,,실패했음 왜 실패했는지 분석하고 제대로 임했어야했는데', '잃으니까 아 난 못해. 난 바보라는 생각이 계속 들더라ㅜ', '스스로네게 실망을 많이 했었어', '자긍심에 스크래치랄까'])
+    assert.equal(sense(t).need, 'reassurance', t);
+  assert.equal(sense('마음이 늘 불편했었지').need, 'comfort');
+  assert.notEqual(sense('승진시험 칠 예정이야').need, 'celebrate'); // 앞으로 볼 시험 ≠ 좋은 소식
+  assert.equal(sense('나 승진했어!!').need, 'celebrate');
+  // 직전에 물었으면 이번엔 들어 주기, "궁금해?"면 묻기
+  const h: Msg[] = [{ id: '1', sender: 'me', text: '주식 얘기', ts: 0 }, { id: '2', sender: 'bf', text: '요즘 눈여겨보는 종목 있어?', ts: 1 }, { id: '3', sender: 'me', text: '삼성전자 보고 있어', ts: 2 }];
+  assert.ok(regulate(sense('삼성전자 보고 있어'), 'ko', topicFlow(h, '삼성전자 보고 있어')).directives.includes('listen'));
+  assert.ok(regulate(sense('뭐 샀는지 궁금해?'), 'ko', topicFlow(h, '뭐 샀는지 궁금해?')).directives.includes('dig'));
+  // 이름: 최근 6개 말풍선에 없으면 부르기
+  setHerName('지은');
+  assert.match(callNameLine('ko', ['오늘 어땠어?']), /"지은아"/);
+  assert.equal(callNameLine('ko', ['지은아 고생했어']), '');
+  setHerName('');
+  assert.equal(callNameLine('ko', []), '');
 });

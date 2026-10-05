@@ -50,12 +50,12 @@ export function ruleNeed(risk: Momentum['risk'], intents: Intent[], mood: Mood):
 
 const RULES: [Intent, RegExp][] = [
   ['distance', /연락\s?하지\s?마|혼자\s?있고\s?싶|귀찮아|말\s?걸지\s?마|don'?t text me|leave me alone|want to be alone|you'?re annoying|連絡しないで|一人になりたい|めんどくさい|ほっといて/i],
-  ['self_blame', /내가 다 망쳤|다 내 탓|내 잘못이야|아무도 날|난 왜 이럴까|의지가? 없|한심|ruined everything|all my fault|nobody (actually )?likes me|i'?m useless|zero willpower|no willpower|pathetic|全部私の|私のせい|誰も私のこと|だめにした|意志(が)?弱い|ほんとダメ|私ダメ/i],
+  ['self_blame', /내가 다 망쳤|다 내 탓|내 잘못이야|아무도 날|난 왜 이럴까|의지가? 없|한심|바보\s?(같|라는|야|인가)|난 못해|스스로.{0,3}실망|나한테 실망|자괴감|자존감이? (떨어|바닥)|자긍심|i'?m (so )?(stupid|an idiot)|disappointed in myself|自分にがっかり|私バカ|ruined everything|all my fault|nobody (actually )?likes me|i'?m useless|zero willpower|no willpower|pathetic|全部私の|私のせい|誰も私のこと|だめにした|意志(が)?弱い|ほんとダメ|私ダメ/i],
   ['reassure_check', /^(?!.*(괜찮아\?|괜찮니)).*(괜찮아|신경\s?쓰지\s?마|아무것도 아니야)|it'?s fine|don'?t worry about it|i'?m fine|大丈夫|気にしないで/i],
   ['complaint', /답장|연락 없|연락도 없|이제 와서|ㅇㅇ['"]?\s?하나|하루 종일 연락|replied|no texts|now you show up|just (said|replied) ['"]?ok|返信|連絡なかった|今さら/i],
   ['anniversary', /무슨 날|무슨 날인지|what day it is|何の日|なんの日/i],
   ['jealousy', /남자\s?(동기|선배|후배|사람)|남사친|오빠가|전\s?남친|a guy|guy friend|male (friend|coworker)|my ex\b|男の(同期|先輩|人)|男友達|元カレ/i],
-  ['good_news', /합격|붙었|대박|승진|칭찬받|passed|got the job|promoted|good news|合格|受かった|昇進|やった/i],
+  ['good_news', /합격|붙었|대박|승진(했|됐|이야|확정)|칭찬받|passed|got the job|promoted|good news|合格|受かった|昇進|やった/i],
   ['appearance', /살\s?찐|살쪘|못생|거울|뚱뚱|fat|ugly|mirror|太った|可愛くない|鏡/i],
   ['ask_about_him', /너는 오늘|너도 고생|오늘 하루 어땠어|넌 어땠어|how was your day|you must be tired|what about you|あなたも(お疲れ|大変)|今日どうだった/i],
   ['subtext', /^(됐어|몰라|아 몰라|짜증나|그냥|ㅇㅇ|응|whatever|fine\.?|forget it|もういい|別に|知らない)[.!~ ]*$|다 짜증나|everything'?s (just )?annoying|全部イライラ/i],

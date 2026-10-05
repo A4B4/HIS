@@ -75,6 +75,23 @@ export function dropBusyExcuses(reply: string): string {
   return kept.length ? kept.join('\n') : reply;
 }
 
+// 지어낸 목격담 차단: 남친은 그녀 곁에서 본 적이 없다 (실사용: "네가 얼마나 치밀하게 준비했는지 내가 다 지켜봤어")
+const INVENTED = /(내가|난|나는)\s?(다\s?|옆에서\s?|계속\s?)*(지켜봤|지켜보고 있었|봐\s?왔)|I('ve| have)? (been )?watch(ed|ing) you|ずっと見てた|見てきた/i;
+export function dropInvented(reply: string): string {
+  const kept = sentences(reply).filter((x) => !INVENTED.test(x));
+  return kept.length ? kept.join('\n') : reply;
+}
+
+// 캐묻는 질문 반복 방지: 최근 남친 말풍선에 이미 "어떤 상황에서 / 언제 제일 …?"류가 있었으면 이번 답장 끝의 같은 질문은 뺀다
+// 실사용(진단 5차): "어떤 순간에 제일 강하게 들었어?" → "어떤 부분에서 제일 크게…?" → "어떤 상황에서 그런 생각이 제일 많이 들었어?"
+const PROBE = /(어떤|무슨)\s?(상황|순간|부분|때|점|계기)|언제\s?(제일|가장)|(제일|가장)\s?(많이|크게|강하게)|what (moment|part|situation)|when did .* most|どんな(時|とき|瞬間|ところ|状況)|一番/i;
+const isProbe = (s: string) => PROBE.test(s) && /[?？]\s*$/.test(s);
+export function dropRepeatProbe(reply: string, recentBf: string[]): string {
+  const s = sentences(reply);
+  if (s.length < 2 || !isProbe(s[s.length - 1]) || !recentBf.slice(-6).flatMap(sentences).some(isProbe)) return reply;
+  return s.slice(0, -1).join('\n');
+}
+
 // 같은 말 반복 방지: 최근 남친 말풍선과 똑같은 문장은 뺀다 (실사용: 같은 3줄 답장 3연속)
 const normSentence = (t: string) => t.replace(/[\s.!?~…。！？、,ㅎㅋ]+/g, '').toLowerCase();
 export function dropRepeats(reply: string, recentBf: string[]): string {
@@ -94,7 +111,7 @@ export function firstSentence(partial: string): string | null {
 }
 
 export function sentenceOk(s: string, evidence: string, recentBf: string[], lang: Lang = 'ko'): boolean {
-  if (BUSY.test(s) || looksGarbled(s, lang) || offPersona(s)) return false;
+  if (BUSY.test(s) || INVENTED.test(s) || looksGarbled(s, lang) || offPersona(s)) return false;
   if (ASSUMED.test(s) && !GROUNDS.test(evidence)) return false;
   const n = normSentence(s);
   return !recentBf.flatMap(sentences).some((x) => normSentence(x) === n);
@@ -112,7 +129,7 @@ export function withoutLead(text: string, lead: string): string {
 export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
   const crisis = detectCrisis(userText);
   const base = fixTextingWords(stripOpener(limitEmoji(reply, 1)), lang);
-  const out = crisis ? base : capSentences(dropBusyExcuses(dropUngrounded(base, evidence))); // 위기 답장은 자르지 않음
+  const out = crisis ? base : capSentences(dropInvented(dropBusyExcuses(dropUngrounded(base, evidence)))); // 위기 답장은 자르지 않음
   // 모델이 이미 상담 번호를 말했으면 고정 문구를 덧붙이지 않음 (같은 안내 반복 방지)
   const hasHotline = /109|988|0120-?061-?338/.test(out);
   return crisis && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;

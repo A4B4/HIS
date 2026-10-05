@@ -1,7 +1,7 @@
 // llama.rn 기반 온디바이스 엔진. Android/iOS 네이티브 빌드에서만 동작(Expo Go·웹 불가).
 // 메시지 구성: system(prompts.json 고정) → few-shot → 최근 대화 → 사용자 메시지(또는 상황 안내).
 // 컨텍스트는 1개 → 모든 생성은 순서대로(run). 백그라운드 작업(기억 돌아보기·예열)은 답장이 오면 중단하고 양보한다.
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type { Engine } from './engine';
 import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
@@ -21,7 +21,8 @@ export interface LlmStats {
   gpu?: boolean;
   judgeMs?: number; // LLM 욕구 판단 시간
   warmMs?: number; // 예열(고정 프롬프트 계산) 시간
-  reflectMs?: number; // 기억 돌아보기 시간
+  reflectMs?: number; // 기억 돌아보기 시간 (생성만)
+  reflectInfo?: string; // 돌아보기 프롬프트·생성 분해 + 앱 상태 (진단)
   embedMs?: number; // 기억 검색 임베딩 1회 시간
   ctx?: string; // 이번 턴 맥락 예산 사용량 (used/budget, 뺀 후보 수)
   judgeCount?: number; // LLM 판단 호출 누적 (진단용)
@@ -247,21 +248,28 @@ export function createLlamaEngine(name: () => string): Engine {
       return cleanModelText(res.text);
     },
     async structured(messages: ChatMsg[], schema, { nPredict, background }) {
-      const t0 = Date.now();
+      let t0 = Date.now();
       const res = await run(
-        (c) =>
-          c.completion({
+        (c) => {
+          t0 = Date.now(); // 대기·로드 제외, 생성만 (진단 5차 reflectMs 833초 — 대기 포함이라 원인 구분 불가)
+          return c.completion({
             messages,
             n_predict: nPredict,
             temperature: 0.2,
             stop: STOP,
             enable_thinking: false,
             response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
-          }),
+          });
+        },
         background,
       );
       if (res.interrupted) throw new Error('preempted');
-      if (background) stats.reflectMs = Date.now() - t0;
+      if (background) {
+        const t = res.timings;
+        stats.reflectMs = Date.now() - t0;
+        // 프롬프트·생성 분해 + 앱 상태 (백그라운드면 OS가 CPU를 낮춰 느릴 수 있음)
+        stats.reflectInfo = `prompt ${t.prompt_n}tok ${Math.round(t.prompt_ms)}ms · gen ${t.predicted_n}tok ${Math.round(t.predicted_per_second * 10) / 10}/s · ${AppState.currentState}`;
+      }
       return cleanModelText(res.text);
     },
     async embed(text, kind) {
