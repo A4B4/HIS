@@ -75,6 +75,23 @@ export function dropBusyExcuses(reply: string): string {
   return kept.length ? kept.join('\n') : reply;
 }
 
+// 지어낸 목격담 차단: 남친은 그녀 곁에서 본 적이 없다 (실사용: "네가 얼마나 치밀하게 준비했는지 내가 다 지켜봤어")
+const INVENTED = /(내가|난|나는)\s?(다\s?|옆에서\s?|계속\s?)*(지켜봤|지켜보고 있었|봐\s?왔)|I('ve| have)? (been )?watch(ed|ing) you|ずっと見てた|見てきた/i;
+export function dropInvented(reply: string): string {
+  const kept = sentences(reply).filter((x) => !INVENTED.test(x));
+  return kept.length ? kept.join('\n') : reply;
+}
+
+// 캐묻는 질문 반복 방지: 최근 남친 말풍선에 이미 "어떤 상황에서 / 언제 제일 …?"류가 있었으면 이번 답장 끝의 같은 질문은 뺀다
+// 실사용(진단 5차): "어떤 순간에 제일 강하게 들었어?" → "어떤 부분에서 제일 크게…?" → "어떤 상황에서 그런 생각이 제일 많이 들었어?"
+const PROBE = /(어떤|무슨)\s?(상황|순간|부분|때|점|계기)|언제\s?(제일|가장)|(제일|가장)\s?(많이|크게|강하게)|what (moment|part|situation)|when did .* most|どんな(時|とき|瞬間|ところ|状況)|一番/i;
+const isProbe = (s: string) => PROBE.test(s) && /[?？]\s*$/.test(s);
+export function dropRepeatProbe(reply: string, recentBf: string[]): string {
+  const s = sentences(reply);
+  if (s.length < 2 || !isProbe(s[s.length - 1]) || !recentBf.slice(-6).flatMap(sentences).some(isProbe)) return reply;
+  return s.slice(0, -1).join('\n');
+}
+
 // 같은 말 반복 방지: 최근 남친 말풍선과 똑같은 문장은 뺀다 (실사용: 같은 3줄 답장 3연속)
 const normSentence = (t: string) => t.replace(/[\s.!?~…。！？、,ㅎㅋ]+/g, '').toLowerCase();
 export function dropRepeats(reply: string, recentBf: string[]): string {
@@ -87,14 +104,14 @@ export function dropRepeats(reply: string, recentBf: string[]): string {
 // 생성 중 첫 문장이 완성되면 바로 말풍선으로 → 첫 말풍선 2~3초 단축. 문장 단위 가드레일을 통과할 때만.
 export function firstSentence(partial: string): string | null {
   if (partial.trimStart().startsWith('<')) return null; // 생각 채널 등 — 전체를 기다림
-  const t = stripOpener(limitEmoji(partial, 1));
+  const t = stripOpener(limitEmoji(partial.replace(/\*\*/g, ''), 1));
   const m = t.match(/^\s*([^\n]+?[.!?~…。！？]+)(?=\s|$)|^\s*([^\n]+)\n/);
   const s = (m?.[1] ?? m?.[2] ?? '').trim();
   return [...s].length >= 6 ? s : null;
 }
 
 export function sentenceOk(s: string, evidence: string, recentBf: string[], lang: Lang = 'ko'): boolean {
-  if (BUSY.test(s) || looksGarbled(s, lang)) return false;
+  if (BUSY.test(s) || INVENTED.test(s) || looksGarbled(s, lang) || offPersona(s)) return false;
   if (ASSUMED.test(s) && !GROUNDS.test(evidence)) return false;
   const n = normSentence(s);
   return !recentBf.flatMap(sentences).some((x) => normSentence(x) === n);
@@ -112,7 +129,7 @@ export function withoutLead(text: string, lead: string): string {
 export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
   const crisis = detectCrisis(userText);
   const base = fixTextingWords(stripOpener(limitEmoji(reply, 1)), lang);
-  const out = crisis ? base : capSentences(dropBusyExcuses(dropUngrounded(base, evidence))); // 위기 답장은 자르지 않음
+  const out = crisis ? base : capSentences(dropInvented(dropBusyExcuses(dropUngrounded(base, evidence)))); // 위기 답장은 자르지 않음
   // 모델이 이미 상담 번호를 말했으면 고정 문구를 덧붙이지 않음 (같은 안내 반복 방지)
   const hasHotline = /109|988|0120-?061-?338/.test(out);
   return crisis && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;
@@ -125,8 +142,13 @@ export function cleanModelText(text: string): string {
     const end = t.lastIndexOf('<channel|>');
     t = end >= 0 ? t.slice(end + '<channel|>'.length) : '';
   }
-  return t.replace(/<\|?[a-z_]+\|?>/g, '').trim();
+  return t.replace(/<\|?[a-z_]+\|?>/g, '').replace(/\*\*/g, '').trim(); // 문자 대화에 마크다운 굵게 없음
 }
+
+// 비서 모드 감지: 페르소나를 잃고 프롬프트를 '분석'하는 출력. 남친 말투엔 나올 일 없는 표지만 (오탐 = 재계산 비용)
+// 실기기 진단 4차: 깨진 KV 캐시 → "제가 이해한 바는, 사용자가…", "[이어가기] 그녀가 방금 한 말의…"(지침 누출)
+const ASSISTANT = /사용자|ユーザー|\bthe user\b|\bas an AI\b|language model|언어 ?모델|^\s*\[[^\]\n]{1,12}\]/im;
+export const offPersona = (text: string) => ASSISTANT.test(text);
 
 // 깨진 출력 감지: GPU(OpenCL)에서 지원 안 되는 형식(Q4_K_M)을 돌렸을 때 태국어·벵골어·아랍어 등이 뒤섞인 글자 (실기기 2026-10-05)
 const OK_SCRIPT = /[\p{Script=Hangul}\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;

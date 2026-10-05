@@ -82,9 +82,11 @@ export interface Settings {
   lang: Lang | 'auto';
   bfName: string; // 빈 값 → 언어별 기본 이름
   notifPreview: boolean; // 앱을 안 볼 때 답장 알림에 내용 미리보기
+  userName: string; // 남친이 그녀를 부르는 이름 (빈 값 → 이름 없이)
+  askedName: boolean; // 대화에서 이름을 물어봤음 (한 번만)
 }
 const SKEY = 'fbf.settings.v1';
-export const defaultSettings: Settings = { type: DEFAULT_TYPE, lang: 'auto', bfName: '', notifPreview: true };
+export const defaultSettings: Settings = { type: DEFAULT_TYPE, lang: 'auto', bfName: '', notifPreview: true, userName: '', askedName: false };
 
 export async function loadSettings(): Promise<Settings> {
   try {

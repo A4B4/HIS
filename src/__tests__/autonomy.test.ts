@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { contextCandidates, DEFAULT_PERF, estTokens, freshHistoryTokens, judgeAllowed, planContext, updatePerf } from '../agent/ContextBudget';
 import { capSentences, dropUngrounded, finalizeReply } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
+import { sense, withInertia } from '../agent/MomentumSensor';
 import type { Engine } from '../engine';
 import type { Msg } from '../logic';
 import type { Memory } from '../memory/logic';
@@ -70,7 +71,7 @@ test('topic flow (real test chat 2026-10-05): invite → dig, two short acks →
   const h = (texts: [string, string][]): Msg[] => texts.map(([s, text], i) => ({ id: String(i), sender: s as Msg['sender'], text, ts: i }));
   const invite = '컨디션 양호하비, 내가 무슨 운동했는지 궁금하니?';
   const f = topicFlow(h([['me', '오늘 운동하고 왔어'], ['bf', '멋있다'], ['me', invite]]), invite);
-  assert.deepEqual(f, { invite: true, waning: false, anchor: '오늘 운동하고 왔어' });
+  assert.deepEqual(f, { invite: true, waning: false, anchor: '오늘 운동하고 왔어', asked: false });
   assert.ok(regulate(sense(invite), 'ko', f).directives.includes('dig'));
   const w = topicFlow(h([['me', '응'], ['bf', '그랬구나'], ['me', 'ㅇㅇ']]), 'ㅇㅇ');
   assert.equal(w.waning, true);
@@ -162,4 +163,67 @@ test('garbled output detection (real GPU+Q4_K_M output 2026-10-05)', async () =>
   assert.equal(looksGarbled('今日はほんとにお疲れさま。ゆっくり休んでね', 'ja'), false);
   assert.equal(looksGarbled("You did so well today. Let's rest, okay?", 'en'), false);
   assert.equal(looksGarbled('今日は 오늘 那麼 非常に 何', 'ko'), true); // 한국어 답장에 한자·가나 범벅
+});
+
+test('off-persona (assistant mode) detection — real broken-KV output 2026-10-05 diag 4', async () => {
+  const { offPersona, cleanModelText, firstSentence, sentenceOk } = await import('../guard');
+  assert.equal(offPersona('제가 이해한 바는, 사용자가 특정 주제나 상황에 대해 깊이 있는 대화나 분석을 원하고 있다는 것입니다.'), true);
+  assert.equal(offPersona('그냥 그래.\n[이어가기] 그녀가 방금 한 말의 구체적인 부분 하나를 집어 궁금해'), true); // 지침 누출
+  assert.equal(offPersona('As an AI, I understand the user wants comfort.'), true);
+  assert.equal(offPersona('알았어. 속도 늦추고, 자연스럽게.'), false);
+  assert.equal(offPersona('오늘 [BTS] 노래 들었어?'), false); // 줄 중간 괄호는 정상
+  assert.equal(offPersona('ゆっくり話そうね。今日はどうだった？'), false);
+  assert.equal(cleanModelText('**아, 정말 미안!** 천천히 얘기하자'), '아, 정말 미안! 천천히 얘기하자');
+  assert.equal(firstSentence('**아, 정말 미안! 그'), '아, 정말 미안!');
+  assert.equal(sentenceOk('사용자의 의도를 요약하면 다음과 같아.', '', []), false);
+});
+
+test('"남자친구" (him) is not another man → no jealousy', () => {
+  assert.ok(!sense('당신의 역할은 유저에게 공감할 수 있는 가상의 남자친구가 되는 것').intents.includes('jealousy'));
+  assert.ok(sense('오늘 남자 동기가 커피 사줬어').intents.includes('jealousy'));
+});
+
+test('emotional inertia: short acks after heavy talk keep the heavy need', () => {
+  const now = 1_000_000_000;
+  const heavy = [{ text: '오늘 팀장한테 깨져서 너무 속상해', ts: now - 2 * 60_000 }];
+  const run = (t: string, earlier = heavy) => withInertia(sense(t), t, earlier, now);
+  assert.equal(run('응').need, 'comfort'); // 단답(서운함 해석) 대신 위로 유지
+  assert.equal(run('응').source, 'inertia');
+  assert.equal(run('그렇지 뭐').need, 'comfort');
+  assert.equal(run('그렇구나').need, 'comfort');
+  assert.equal(run('응', [{ text: '응', ts: now - 60_000 }, ...heavy]).need, 'comfort'); // 맞장구는 건너뛰고 더 앞을 봄
+  assert.notEqual(run('응', [{ text: heavy[0].text, ts: now - 30 * 60_000 }]).source, 'inertia'); // 오래전이면 X
+  assert.notEqual(run('점심 뭐 먹지').source, 'inertia'); // 질문 = 새 화제
+  assert.notEqual(run('고마워 ㅎㅎ').source, 'inertia'); // 밝아짐
+  assert.notEqual(run('됐어').source, 'inertia'); // 진짜 서운함 신호는 그대로
+  assert.notEqual(run('응', [{ text: '오늘 친구랑 카페 갔다가 새로 생긴 빵집도 가봤어', ts: now - 60_000 }, ...heavy]).source, 'inertia'); // 그 사이 다른 화제
+  assert.equal(run('응', [{ text: '진짜 죽고 싶어', ts: now - 60_000 }]).need, 'crisis');
+});
+
+test('diag 5: question cadence, self-blame words, invented witness, name cadence', async () => {
+  const { dropRepeatProbe, dropInvented } = await import('../guard');
+  const { regulate } = await import('../agent/CognitiveRegulator');
+  const { topicFlow } = await import('../agent/TopicTracker');
+  const { callNameLine, setHerName } = await import('../persona');
+  // 실제 대화: 캐묻는 질문 연발 → 이미 물었으면 끝 질문 제거
+  const recent = ['그 간사하다는 느낌, 어떤 순간에 제일 강하게 들었어?'];
+  assert.equal(dropRepeatProbe('자긍심에 스크래치가 났다는 말이 와닿는다.\n혹시 어떤 상황에서 그런 생각이 제일 많이 들었어?', recent), '자긍심에 스크래치가 났다는 말이 와닿는다.');
+  assert.equal(dropRepeatProbe('그랬구나.\n어떤 상황이었어?', ['맛있었겠다!']), '그랬구나.\n어떤 상황이었어?'); // 처음 묻는 건 그대로
+  assert.equal(dropInvented('진짜 대단하다.\n네가 그동안 얼마나 치밀하게 준비했는지 내가 다 지켜봤어.\n시험 언제야?'), '진짜 대단하다.\n시험 언제야?');
+  // 자책 표현 → 안심 (실제 문장)
+  for (const t of ['나 바보같지,,실패했음 왜 실패했는지 분석하고 제대로 임했어야했는데', '잃으니까 아 난 못해. 난 바보라는 생각이 계속 들더라ㅜ', '스스로네게 실망을 많이 했었어', '자긍심에 스크래치랄까'])
+    assert.equal(sense(t).need, 'reassurance', t);
+  assert.equal(sense('마음이 늘 불편했었지').need, 'comfort');
+  assert.notEqual(sense('승진시험 칠 예정이야').need, 'celebrate'); // 앞으로 볼 시험 ≠ 좋은 소식
+  assert.equal(sense('나 승진했어!!').need, 'celebrate');
+  // 직전에 물었으면 이번엔 들어 주기, "궁금해?"면 묻기
+  const h: Msg[] = [{ id: '1', sender: 'me', text: '주식 얘기', ts: 0 }, { id: '2', sender: 'bf', text: '요즘 눈여겨보는 종목 있어?', ts: 1 }, { id: '3', sender: 'me', text: '삼성전자 보고 있어', ts: 2 }];
+  assert.ok(regulate(sense('삼성전자 보고 있어'), 'ko', topicFlow(h, '삼성전자 보고 있어')).directives.includes('listen'));
+  assert.ok(regulate(sense('뭐 샀는지 궁금해?'), 'ko', topicFlow(h, '뭐 샀는지 궁금해?')).directives.includes('dig'));
+  // 이름: 최근 6개 말풍선에 없으면 부르기
+  setHerName('지은');
+  assert.match(callNameLine('ko', ['오늘 어땠어?']), /"지은아"/);
+  assert.equal(callNameLine('ko', ['지은아 고생했어']), '');
+  setHerName('');
+  assert.equal(callNameLine('ko', []), '');
 });

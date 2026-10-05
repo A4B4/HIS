@@ -13,9 +13,9 @@ import { getPerf, stats, unloadLlm } from '../llm';
 import { contextCandidates } from '../agent/ContextBudget';
 import { splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
-import { firstTalk, setPersonalShots, type MbtiType } from '../persona';
+import { askName, extractCallName, firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
-import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship } from '../storage';
+import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
 import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
@@ -28,6 +28,16 @@ import { recallMemories, threadNote, threadToAsk } from '../memory/logic';
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
 const IDLE_REFLECT_MS = 10 * 60_000; // 대화가 10분 멈추면 기억 돌아보기 (90초였을 때 쉴 때마다 1분 가까이 CPU 풀가동 → 발열·배터리)
 const UNLOAD_AFTER_MS = 5 * 60_000; // 앱을 떠나고 5분 지나면 모델(4.6GB) 메모리 반환
+// 그녀가 입력 중이면(마지막 키 입력 2.5초 이내) 생성을 시작하지 않음 — 연달아 보낼 때 생성→폐기→재생성 반복 방지
+// 실측(진단 4차): 3개 연속 전송 → 재생성으로 첫 말풍선 54~191초
+const COMPOSE_HOLD_MS = 2500;
+// 말이 이어지는 꼴로 끝났으면("~다가도", "참 이게", "근데,") 다음 말풍선을 조금 더 기다림 (실사용: 끊어 보내는 중간에 엉뚱한 답)
+const UNFINISHED = /(는데|은데|인데|던데|다가도?|지만|니까|면서|하고|이게|그게|근데|그래서|그러니까|[,，、…~]|\.{2,}|\band|\bbut|\bso|\bbecause|けど|から|って|し)$/i;
+const UNFINISHED_MS = 6000;
+const stillTalking = (list: Msg[]) => {
+  const m = [...list].reverse().find((x) => x.sender === 'me');
+  return !!m && Date.now() - m.ts < UNFINISHED_MS && UNFINISHED.test(m.text.trim());
+};
 const uid = () => Math.random().toString(36).slice(2);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -45,20 +55,24 @@ interface Opts {
   type: MbtiType;
   name: string; // 알림 제목용
   preview: boolean; // 알림에 답장 내용 미리보기
+  userName: string; // 그녀 이름 (빈 값 → 아직 모름)
+  askedName: boolean; // 이름을 이미 물어봄
+  patch: (p: Partial<Settings>) => void; // 대화에서 받은 이름 저장
 }
 
-export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
+export function useChat({ ready, engine, lang, type, name, preview, userName, askedName, patch }: Opts) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
   const msgsRef = useRef<Msg[]>([]);
-  const opts = useRef({ engine, lang, type, name, preview });
+  const opts = useRef({ engine, lang, type, name, preview, userName, askedName, patch });
   useEffect(() => {
-    opts.current = { engine, lang, type, name, preview };
-  }, [engine, lang, type, name, preview]);
+    opts.current = { engine, lang, type, name, preview, userName, askedName, patch };
+  }, [engine, lang, type, name, preview, userName, askedName, patch]);
   const busy = useRef(false);
   const answered = useRef<string | undefined>(undefined); // 마지막으로 답한 사용자 메시지 id
   const restored = useRef(false); // 복원 전에는 저장하지 않음 (빈 목록이 기존 대화를 덮어쓰는 것 방지)
   const favs = useRef<Favorite[]>([]);
+  const lastKey = useRef(0); // 입력창 마지막 키 입력 시각
 
   const commit = useCallback((next: Msg[]) => {
     msgsRef.current = next;
@@ -158,6 +172,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
     let regen = 0; // 생성 중 새 메시지가 오면 버리고 다시 (최대 2번) — 사람처럼 다 읽고 한 번에 답
     try {
       while (lastUserId(msgsRef.current) && lastUserId(msgsRef.current) !== answered.current) {
+        while (Date.now() - lastKey.current < COMPOSE_HOLD_MS || stillTalking(msgsRef.current)) await wait(300); // 다 보낼 때까지 기다렸다가 한 번에
         const { engine: eng, lang: l, type: ty } = opts.current;
         const userText = unansweredText(msgsRef.current, answered.current) || unansweredText(msgsRef.current.slice(-1));
         const pre = planPacing(userText, [], Math.random, sense(userText).intensity);
@@ -245,6 +260,15 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
       busy.current = true;
       const celebrated = await celebrate().finally(() => (busy.current = false));
       if (celebrated) return respond();
+      if (!opts.current.userName.trim() && !opts.current.askedName) {
+        // 이름을 모르면 한 번 묻기 (그녀의 다음 메시지에서 send()가 이름을 꺼냄). 설정에서도 입력 가능
+        busy.current = true;
+        await wait(700);
+        await sendBursts(askName[opts.current.lang].join('\n'));
+        opts.current.patch({ askedName: true });
+        busy.current = false;
+        return respond();
+      }
       const last = saved[saved.length - 1];
       if (last && Date.now() - last.ts <= SILENCE_MS) return;
       busy.current = true;
@@ -313,7 +337,14 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
   const send = (text: string) => {
     const t = text.trim();
     if (!t) return;
+    // 이름 묻기에 대한 답이면 부를 이름으로 저장 → 이 답장부터 이름으로 부름 (system 프롬프트, useSettings)
+    const lastBf = [...msgsRef.current].reverse().find((m) => m.sender === 'bf');
+    if (!opts.current.userName.trim() && lastBf && Object.values(askName).some((q) => q[q.length - 1] === lastBf.text)) {
+      const n = extractCallName(t);
+      if (n) opts.current.patch({ userName: n });
+    }
     push({ id: uid(), sender: 'me', text: t, ts: Date.now() });
+    lastKey.current = 0; // 보냈으면 이 메시지 입력은 끝 — 다시 입력을 시작할 때만 기다림
     respond();
     const { name: n, lang: l } = opts.current;
     registerFromMessage(t, n, l).catch(() => {}); // 일정이면 안부 예약
@@ -345,5 +376,9 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
     saveRelationship({ since: null, celebrated: [] });
   };
 
-  return { msgs, typing, send, clear, toggleLike };
+  const compose = () => {
+    lastKey.current = Date.now();
+  };
+
+  return { msgs, typing, send, clear, toggleLike, compose };
 }

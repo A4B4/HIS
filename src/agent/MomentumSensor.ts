@@ -31,7 +31,7 @@ export interface Momentum {
   event: ScheduledEvent | null;
   need: Need; // 그녀의 욕구 (LLM 판단 또는 규칙 추정)
   aboutHim: boolean; // 남친의 하루를 묻거나 챙기는 말
-  source: 'rules' | 'llm';
+  source: 'rules' | 'llm' | 'inertia'; // inertia = 직전 무거운 욕구를 이어감 (진단 trace에 표시)
   sensitive: Sensitive | null; // 논란 주제 (화제 돌리기)
 }
 
@@ -50,12 +50,12 @@ export function ruleNeed(risk: Momentum['risk'], intents: Intent[], mood: Mood):
 
 const RULES: [Intent, RegExp][] = [
   ['distance', /연락\s?하지\s?마|혼자\s?있고\s?싶|귀찮아|말\s?걸지\s?마|don'?t text me|leave me alone|want to be alone|you'?re annoying|連絡しないで|一人になりたい|めんどくさい|ほっといて/i],
-  ['self_blame', /내가 다 망쳤|다 내 탓|내 잘못이야|아무도 날|난 왜 이럴까|의지가? 없|한심|ruined everything|all my fault|nobody (actually )?likes me|i'?m useless|zero willpower|no willpower|pathetic|全部私の|私のせい|誰も私のこと|だめにした|意志(が)?弱い|ほんとダメ|私ダメ/i],
+  ['self_blame', /내가 다 망쳤|다 내 탓|내 잘못이야|아무도 날|난 왜 이럴까|의지가? 없|한심|바보\s?(같|라는|야|인가)|난 못해|스스로.{0,3}실망|나한테 실망|자괴감|자존감이? (떨어|바닥)|자긍심|i'?m (so )?(stupid|an idiot)|disappointed in myself|自分にがっかり|私バカ|ruined everything|all my fault|nobody (actually )?likes me|i'?m useless|zero willpower|no willpower|pathetic|全部私の|私のせい|誰も私のこと|だめにした|意志(が)?弱い|ほんとダメ|私ダメ/i],
   ['reassure_check', /^(?!.*(괜찮아\?|괜찮니)).*(괜찮아|신경\s?쓰지\s?마|아무것도 아니야)|it'?s fine|don'?t worry about it|i'?m fine|大丈夫|気にしないで/i],
   ['complaint', /답장|연락 없|연락도 없|이제 와서|ㅇㅇ['"]?\s?하나|하루 종일 연락|replied|no texts|now you show up|just (said|replied) ['"]?ok|返信|連絡なかった|今さら/i],
   ['anniversary', /무슨 날|무슨 날인지|what day it is|何の日|なんの日/i],
-  ['jealousy', /남자\s?(동기|선배|후배|사람|친구)|남사친|오빠가|전\s?남친|a guy|guy friend|male (friend|coworker)|my ex\b|男の(同期|先輩|人)|男友達|元カレ/i],
-  ['good_news', /합격|붙었|대박|승진|칭찬받|passed|got the job|promoted|good news|合格|受かった|昇進|やった/i],
+  ['jealousy', /남자\s?(동기|선배|후배|사람)|남사친|오빠가|전\s?남친|a guy|guy friend|male (friend|coworker)|my ex\b|男の(同期|先輩|人)|男友達|元カレ/i],
+  ['good_news', /합격|붙었|대박|승진(했|됐|이야|확정)|칭찬받|passed|got the job|promoted|good news|合格|受かった|昇進|やった/i],
   ['appearance', /살\s?찐|살쪘|못생|거울|뚱뚱|fat|ugly|mirror|太った|可愛くない|鏡/i],
   ['ask_about_him', /너는 오늘|너도 고생|오늘 하루 어땠어|넌 어땠어|how was your day|you must be tired|what about you|あなたも(お疲れ|大変)|今日どうだった/i],
   ['subtext', /^(됐어|몰라|아 몰라|짜증나|그냥|ㅇㅇ|응|whatever|fine\.?|forget it|もういい|別に|知らない)[.!~ ]*$|다 짜증나|everything'?s (just )?annoying|全部イライラ/i],
@@ -96,4 +96,26 @@ export function sense(userText: string, now: Date = new Date()): Momentum {
     source: 'rules',
     sensitive: crisis ? null : detectSensitive(text),
   };
+}
+
+// 감정 관성: 무거운 얘기 뒤의 "응", "그렇구나" 같은 단서 없는 짧은 답은 그 턴만 보면 '일상'(또는 단답=서운함)으로 읽혀
+// 화제 전환·장난이 나옴 → 직전의 무거운 욕구를 이어간다. 단서·질문·밝은 말·새 화제(길이)가 있으면 그 턴 판단 그대로
+const HEAVY: Need[] = ['crisis', 'comfort', 'reassurance'];
+const ACK = /^(응+|웅+|ㅇㅇ|그냥|그렇지 뭐|그래|그렇구나|yeah|yep|ok(ay)?|i guess|うん|そうだね|まあね)[.~…!ㅠㅜ ]*$/i;
+const ASKING = /\?|？|뭐|왜|어디|언제|누구|어떻게|what|why|where|when|who|how|何|なんで|どこ|いつ/i;
+export const INERTIA_MS = 15 * 60_000;
+export function withInertia(m: Momentum, text: string, earlier: { text: string; ts: number }[], now: number): Momentum {
+  const t = text.trim();
+  const ack = ACK.test(t);
+  if (m.risk === 'crisis' || m.event || m.sensitive || m.aboutHim || (!ack && ASKING.test(t))) return m; // "그렇지 뭐"는 질문 아님
+  const plain = m.need === 'connect' && !m.intents.length && [...t].length <= 12 && (m.mood === 'neutral' || m.mood === 'heavy');
+  if (!plain && !ack) return m;
+  for (const e of earlier) {
+    // 최근 그녀 메시지부터: 무거웠으면 이어가고, 다른 실질적인 말이 나오면 멈춤 (짧은 맞장구는 건너뜀)
+    if (now - e.ts > INERTIA_MS) break;
+    const p = sense(e.text);
+    if (HEAVY.includes(p.need)) return { ...m, need: p.need, risk: p.risk, intents: m.intents.filter((i) => i !== 'subtext'), source: 'inertia' };
+    if (!ACK.test(e.text.trim()) && [...e.text.trim()].length > 12) break;
+  }
+  return m;
 }

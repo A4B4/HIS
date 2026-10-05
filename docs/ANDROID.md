@@ -12,11 +12,13 @@ llama.rn은 네이티브 모듈이라 **Expo Go로는 안 된다.** 기본은 pr
 1. 휴대폰: (삼성) 보안위험 자동차단 끄기 → 설정 → 휴대전화 정보 → 빌드번호 7번 탭 → 개발자 옵션 → **USB 디버깅** 켜기 → PC에 USB 연결 후 허용
 2. PC: **Android Studio** 설치(처음 1회, SDK·JDK 포함) + Node.js + **Python 3**(설치 시 "Add python.exe to PATH" 체크)
    - llama.rn 0.13 rc는 C++ 소스 빌드 강제 → Python 스크립트 사용. BAT가 UTF-8 강제(한글 Windows cp949 오류 방지), CPU 변형 4개만 빌드(base·v8·dotprod·dotprod+i8mm, GPU/Hexagon 제외)
-3. `C:\HIS2\install_preview.bat` 더블클릭 (git pull 자동)
-   - npm install → `expo prebuild`(android 폴더 생성) → `gradlew assembleRelease`(로컬 빌드, 처음 20~40분) → `dist\his-preview.apk` → USB 설치 → 모델 파일 복사 여부 질문
+3. `C:\Project\HIS2\install_preview.bat` 더블클릭 (이 폴더 코드 그대로 빌드, git pull 안 함)
+   - npm install → `expo prebuild`(android 폴더 생성 — app.json·package.json·plugins·assets가 바뀐 경우만, 아니면 기존 폴더 재사용) → `gradlew assembleRelease --build-cache`(로컬 빌드, 처음·네이티브 설정 변경 후 20~40분, 이후엔 바뀐 부분만) → `dist\his-preview.apk` → USB 설치 → 모델 파일 복사 여부 질문
    - 서명: 디버그 키(테스트용). EAS 빌드와 서명이 달라 서로 바꿔 설치하면 기존 앱 삭제 필요
 4. 옵션
    - `install_preview.bat install`: 빌드 생략, `dist\his-preview.apk`만 다시 설치
+   - `install_preview.bat clean`: android 폴더 강제 재생성 후 빌드 (빌드가 이상할 때)
+   - 오래 걸리는 진짜 원인 = llama.cpp C++ 캐시(`node_modules\llama.rn\android\.cxx`)가 무효화될 때: 폴더 이동, `rnllamaVariants` 변경, llama.rn 버전 변경. 이때만 전체 재컴파일
    - `install_preview.bat eas`: Android Studio 없을 때 EAS 클라우드 빌드(Expo 계정 필요, 10~40분)
 5. adb가 없으면 APK 파일 위치를 알려줌 → 휴대폰으로 옮겨 열어 설치
 
@@ -28,7 +30,7 @@ npx expo run:android --device       # 디버그 빌드 + PC Metro 연결 (Androi
 - expo-dev-client는 앱 경량화로 제거됨. 디버그 빌드가 PC Metro에 직접 붙음. 코드 수정 즉시 반영, 네이티브 패키지 추가 때만 재빌드
 
 ## 모델 넣기 (4.6GB)
-1. PC의 `C:\HIS2\audition\models\gemma-4-E4B-it-Q4_K_M.gguf`를 휴대폰 `Download` 폴더에 복사 (`install_preview.bat`이 물어봄)
+1. PC의 `C:\Project\HIS2\audition\models\gemma-4-E4B-it-Q4_K_M.gguf`를 휴대폰 `Download` 폴더에 복사 (`install_preview.bat`이 물어봄)
 2. 앱 → 설정(톱니) → AI 모델 → **기기 파일에서 가져오기** → 파일 선택
 3. "준비 완료" 표시 후 대화. 첫 답장은 모델 로딩 때문에 오래 걸림
 - 앱 안 다운로드 버튼은 배포용 주소 확정 전이라 실패할 수 있음

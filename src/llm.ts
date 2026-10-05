@@ -1,12 +1,12 @@
 // llama.rn 기반 온디바이스 엔진. Android/iOS 네이티브 빌드에서만 동작(Expo Go·웹 불가).
 // 메시지 구성: system(prompts.json 고정) → few-shot → 최근 대화 → 사용자 메시지(또는 상황 안내).
 // 컨텍스트는 1개 → 모든 생성은 순서대로(run). 백그라운드 작업(기억 돌아보기·예열)은 답장이 오면 중단하고 양보한다.
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type { Engine } from './engine';
 import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
-import { cleanModelText, looksGarbled } from './guard';
-import { embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath } from './model';
+import { cleanModelText, looksGarbled, offPersona } from './guard';
+import { dropSession, embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath } from './model';
 import type { MbtiType } from './persona';
 import { DEFAULT_PERF, updatePerf, type Perf } from './agent/ContextBudget';
 
@@ -21,7 +21,8 @@ export interface LlmStats {
   gpu?: boolean;
   judgeMs?: number; // LLM 욕구 판단 시간
   warmMs?: number; // 예열(고정 프롬프트 계산) 시간
-  reflectMs?: number; // 기억 돌아보기 시간
+  reflectMs?: number; // 기억 돌아보기 시간 (생성만)
+  reflectInfo?: string; // 돌아보기 프롬프트·생성 분해 + 앱 상태 (진단)
   embedMs?: number; // 기억 검색 임베딩 1회 시간
   ctx?: string; // 이번 턴 맥락 예산 사용량 (used/budget, 뺀 후보 수)
   judgeCount?: number; // LLM 판단 호출 누적 (진단용)
@@ -62,8 +63,14 @@ async function loadGpu() {
 export async function setGpu(on: boolean) {
   gpuOn = on && gpuFriendly(await modelFileName());
   await quiet(async () => (await import('./kv')).setItem(GPU_KEY, on ? '1' : '0'));
-  await unloadLlm(); // 다음 답장 때 새 설정으로 다시 로드
+  await resetKv(); // 다음 답장 때 새 설정으로 다시 로드 (다른 백엔드에서 계산한 KV는 쓰지 않음)
   perf = { ...DEFAULT_PERF }; // 속도가 달라지므로 다시 학습
+}
+
+// 메모리·파일의 KV 캐시를 모두 버림 → 다음 생성은 프롬프트를 처음부터 계산
+async function resetKv() {
+  await unloadLlm();
+  await quiet(dropSession);
 }
 
 function learnPerf(s: Parameters<typeof updatePerf>[1]) {
@@ -102,8 +109,9 @@ export async function loadLlm(): Promise<LlamaContext> {
       ...(gpuOn ? { kv_unified: true, flash_attn_type: 'off' } : {}),
     });
     stats.loadMs = Date.now() - t0;
-    stats.gpu = c.gpu;
-    stats.gpuReason = c.gpu ? undefined : c.reasonNoGPU || undefined; // GPU 미사용 이유 (진단)
+    // c.gpu는 'GPU 장치가 목록에 있음'일 뿐 (OpenCL 변형이면 n_gpu_layers 0이어도 true — 진단 4차) → 실제 오프로드 여부로 기록
+    stats.gpu = gpuOn && c.gpu;
+    stats.gpuReason = gpuOn && !c.gpu ? c.reasonNoGPU || undefined : undefined; // GPU 켰는데 못 쓴 이유 (진단)
     stats.sys = String(c.systemInfo ?? '').slice(0, 240); // CPU 기능·스레드 (진단)
     stats.lib = String((c as unknown as { androidLib?: string }).androidLib ?? ''); // 로드된 네이티브 변형 (OpenCL 포함 여부)
     ctx = c;
@@ -191,7 +199,7 @@ export function createLlamaEngine(name: () => string): Engine {
       // 토큰마다: 첫 문장 스트리밍 + 깨진 출력이면 즉시 중단 (끝까지 생성하면 발열·지연 — 실기기 199토큰 쓰레기 출력)
       const onToken = (d: { token: string; accumulated_text?: string }) => {
         const soFar = d.accumulated_text ?? (acc += d.token);
-        if (!killed && soFar.length > 40 && looksGarbled(soFar, lang)) {
+        if (!killed && ((soFar.length > 40 && looksGarbled(soFar, lang)) || offPersona(soFar))) {
           killed = true;
           const c = ctx;
           if (c) quiet(() => c.stopCompletion());
@@ -215,9 +223,11 @@ export function createLlamaEngine(name: () => string): Engine {
       });
       learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms });
       const out = cleanModelText(res.text);
-      if (gpuOn && looksGarbled(out, lang)) {
-        await setGpu(false); // GPU 출력이 깨지면 자동으로 CPU로 (다음 시도는 CPU에서)
-        throw new Error('GPU output garbled → switched to CPU');
+      if (looksGarbled(out, lang) || offPersona(out)) {
+        // 깨진 글자·비서 말투 = 계산 상태 이상(GPU 미지원 형식, 깨진 KV 캐시). 같은 KV로 다시 해도 같음 → 버리고 처음부터 (호출부가 재시도)
+        if (gpuOn && looksGarbled(out, lang)) await setGpu(false); // GPU 출력이 깨지면 CPU로 (setGpu가 KV도 버림)
+        else await resetKv();
+        throw new Error('broken output → KV reset');
       }
       return out;
     },
@@ -238,21 +248,28 @@ export function createLlamaEngine(name: () => string): Engine {
       return cleanModelText(res.text);
     },
     async structured(messages: ChatMsg[], schema, { nPredict, background }) {
-      const t0 = Date.now();
+      let t0 = Date.now();
       const res = await run(
-        (c) =>
-          c.completion({
+        (c) => {
+          t0 = Date.now(); // 대기·로드 제외, 생성만 (진단 5차 reflectMs 833초 — 대기 포함이라 원인 구분 불가)
+          return c.completion({
             messages,
             n_predict: nPredict,
             temperature: 0.2,
             stop: STOP,
             enable_thinking: false,
             response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
-          }),
+          });
+        },
         background,
       );
       if (res.interrupted) throw new Error('preempted');
-      if (background) stats.reflectMs = Date.now() - t0;
+      if (background) {
+        const t = res.timings;
+        stats.reflectMs = Date.now() - t0;
+        // 프롬프트·생성 분해 + 앱 상태 (백그라운드면 OS가 CPU를 낮춰 느릴 수 있음)
+        stats.reflectInfo = `prompt ${t.prompt_n}tok ${Math.round(t.prompt_ms)}ms · gen ${t.predicted_n}tok ${Math.round(t.predicted_per_second * 10) / 10}/s · ${AppState.currentState}`;
+      }
       return cleanModelText(res.text);
     },
     async embed(text, kind) {

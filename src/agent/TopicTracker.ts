@@ -24,6 +24,7 @@ export interface TopicFlow {
   invite: boolean; // "궁금해?" — 물어봐 달라는 신호
   waning: boolean; // 짧은 맞장구가 두 번 연속
   anchor?: string; // 돌아갈 직전 화제 (그녀의 이전 메시지, 논란·짧은 맞장구 제외)
+  asked?: boolean; // 직전 남친 답장이 질문으로 끝났음 → 이번엔 묻지 않고 들어 주기 (매 턴 질문 = 취조, 진단 5차)
 }
 
 export function topicFlow(history: Msg[], userText: string): TopicFlow {
@@ -37,5 +38,6 @@ export function topicFlow(history: Msg[], userText: string): TopicFlow {
     .slice(0, -1)
     .reverse()
     .find((t) => t.trim().length >= 4 && !short(t) && !detectSensitive(t));
-  return { invite: INVITE.test(userText), waning: (short(userText) && !!prev && short(prev)) || terse, anchor: anchor ? anchor.slice(0, 40) : undefined };
+  const asked = /[?？]\s*$/.test(lastBf);
+  return { invite: INVITE.test(userText), waning: (short(userText) && !!prev && short(prev)) || terse, anchor: anchor ? anchor.slice(0, 40) : undefined, asked };
 }

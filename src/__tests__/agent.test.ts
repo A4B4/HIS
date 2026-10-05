@@ -22,7 +22,7 @@ test('rules path: safety stances and supplementary directives (ko)', () => {
   assert.equal(plan('s03').stance, 'comfort');
   assert.equal(plan('s09').stance, 'celebrate');
   assert.equal(plan('s18').stance, 'reassurance');
-  assert.deepEqual(plan('s18').directives, ['self_blame', 'dig']);
+  assert.deepEqual(plan('s18').directives, ['self_blame', 'listen']); // 힘든 얘기엔 캐묻지 않고 들어 주기
   assert.equal(plan('s07').stance, 'attention');
   assert.deepEqual(plan('s07').directives, ['jealousy', 'dig']);
   assert.equal(plan('s19').stance, 'connect');

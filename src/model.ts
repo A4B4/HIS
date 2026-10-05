@@ -21,7 +21,11 @@ export async function modelFileName(): Promise<string> {
 export const gpuFriendly = (file: string) => /q4_0|q6_k/i.test(file);
 const dir = () => `${FileSystem.documentDirectory}models/`;
 export const modelPath = () => `${dir()}${MODEL.file}`;
-export const sessionPath = () => `${dir()}prompt.session`; // 고정 프롬프트 KV 캐시 (llm.ts)
+export const sessionPath = () => `${dir()}kv.session`; // 고정 프롬프트 KV 캐시 (llm.ts)
+// KV 캐시 폐기: 모델·백엔드(GPU/CPU)가 바뀌거나 출력이 망가졌을 때. 토큰만 같으면 그대로 재사용되므로 직접 지워야 함
+// prompt.session = 옛 이름 (진단 4차: OpenCL+Q4_K_M에서 계산된 깨진 KV가 CPU 전환 뒤에도 재사용 → 페르소나 붕괴)
+export const dropSession = () =>
+  Promise.all([sessionPath(), `${dir()}prompt.session`].map((p) => FileSystem.deleteAsync(p, { idempotent: true })));
 // 기억 검색용 임베딩 모델 (선택, P4). 권장: multilingual-e5-small GGUF(Q8_0, 약 100MB대) — PC에서 받아 폰으로 복사 후 가져오기
 export const EMBED_MIN_BYTES = 10_000_000;
 export const embedPath = () => `${dir()}embed.gguf`;
@@ -79,7 +83,7 @@ export async function importModelFromDevice(): Promise<boolean> {
   if (!a.name.toLowerCase().endsWith('.gguf')) return false;
   await ensureDir();
   await FileSystem.deleteAsync(modelPath(), { idempotent: true });
-  await FileSystem.deleteAsync(sessionPath(), { idempotent: true }); // 다른 모델의 KV 캐시 무효
+  await dropSession(); // 다른 모델의 KV 캐시 무효
   await FileSystem.copyAsync({ from: a.uri, to: modelPath() });
   await AsyncStorage.setItem(FILE_KEY, a.name).catch(() => {});
   return (await modelStatus()) === 'ready';
@@ -107,5 +111,5 @@ export async function deleteModel() {
   await pauseDownload();
   await AsyncStorage.removeItem(RESUME_KEY);
   await FileSystem.deleteAsync(modelPath(), { idempotent: true });
-  await FileSystem.deleteAsync(sessionPath(), { idempotent: true });
+  await dropSession();
 }
