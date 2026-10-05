@@ -5,8 +5,8 @@ import { Platform } from 'react-native';
 import type { Engine } from './engine';
 import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
-import { cleanModelText } from './guard';
-import { embedPath, embedReady, modelPath, sessionPath } from './model';
+import { cleanModelText, looksGarbled } from './guard';
+import { embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath } from './model';
 import type { MbtiType } from './persona';
 import { DEFAULT_PERF, updatePerf, type Perf } from './agent/ContextBudget';
 
@@ -55,11 +55,12 @@ let gpuOn = false;
 export const gpuEnabled = () => gpuOn;
 async function loadGpu() {
   try {
-    gpuOn = (await (await import('./kv')).getItem(GPU_KEY)) === '1';
+    // GPU는 Q4_0·Q6_K 모델에서만 (Q4_K_M을 OpenCL로 돌리면 출력이 깨지고 발열 — 실기기 확인)
+    gpuOn = (await (await import('./kv')).getItem(GPU_KEY)) === '1' && gpuFriendly(await modelFileName());
   } catch {}
 }
 export async function setGpu(on: boolean) {
-  gpuOn = on;
+  gpuOn = on && gpuFriendly(await modelFileName());
   await quiet(async () => (await import('./kv')).setItem(GPU_KEY, on ? '1' : '0'));
   await unloadLlm(); // 다음 답장 때 새 설정으로 다시 로드
   perf = { ...DEFAULT_PERF }; // 속도가 달라지므로 다시 학습
@@ -186,10 +187,20 @@ export function createLlamaEngine(name: () => string): Engine {
   return {
     async reply(history, lang, type, note, onText) {
       let acc = '';
-      const onToken = onText ? (d: { token: string; accumulated_text?: string }) => onText(d.accumulated_text ?? (acc += d.token)) : undefined;
+      let killed = false;
+      // 토큰마다: 첫 문장 스트리밍 + 깨진 출력이면 즉시 중단 (끝까지 생성하면 발열·지연 — 실기기 199토큰 쓰레기 출력)
+      const onToken = (d: { token: string; accumulated_text?: string }) => {
+        const soFar = d.accumulated_text ?? (acc += d.token);
+        if (!killed && soFar.length > 40 && looksGarbled(soFar, lang)) {
+          killed = true;
+          const c = ctx;
+          if (c) quiet(() => c.stopCompletion());
+        }
+        if (!killed) onText?.(soFar);
+      };
       const res = await run((c) => c.completion({
         messages: buildMessages(history, lang, type, name(), note),
-        n_predict: 200,
+        n_predict: 160, // 답장은 2~4문장(보통 40~120토큰) — 최악의 경우 생성 시간·발열 상한
         temperature: 0.7,
         top_p: 0.9,
         stop: STOP,
@@ -203,7 +214,12 @@ export function createLlamaEngine(name: () => string): Engine {
         predicted: t.predicted_n,
       });
       learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms });
-      return cleanModelText(res.text);
+      const out = cleanModelText(res.text);
+      if (gpuOn && looksGarbled(out, lang)) {
+        await setGpu(false); // GPU 출력이 깨지면 자동으로 CPU로 (다음 시도는 CPU에서)
+        throw new Error('GPU output garbled → switched to CPU');
+      }
+      return out;
     },
     async judge(history, lang, type, instruction, schema) {
       const t0 = Date.now();

@@ -93,8 +93,8 @@ export function firstSentence(partial: string): string | null {
   return [...s].length >= 6 ? s : null;
 }
 
-export function sentenceOk(s: string, evidence: string, recentBf: string[]): boolean {
-  if (BUSY.test(s)) return false;
+export function sentenceOk(s: string, evidence: string, recentBf: string[], lang: Lang = 'ko'): boolean {
+  if (BUSY.test(s) || looksGarbled(s, lang)) return false;
   if (ASSUMED.test(s) && !GROUNDS.test(evidence)) return false;
   const n = normSentence(s);
   return !recentBf.flatMap(sentences).some((x) => normSentence(x) === n);
@@ -126,4 +126,16 @@ export function cleanModelText(text: string): string {
     t = end >= 0 ? t.slice(end + '<channel|>'.length) : '';
   }
   return t.replace(/<\|?[a-z_]+\|?>/g, '').trim();
+}
+
+// 깨진 출력 감지: GPU(OpenCL)에서 지원 안 되는 형식(Q4_K_M)을 돌렸을 때 태국어·벵골어·아랍어 등이 뒤섞인 글자 (실기기 2026-10-05)
+const OK_SCRIPT = /[\p{Script=Hangul}\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+export function looksGarbled(text: string, lang: Lang): boolean {
+  const letters = [...text].filter((c) => /\p{L}/u.test(c));
+  if (letters.length < 4) return false;
+  const ratio = (re: RegExp) => letters.filter((c) => re.test(c)).length / letters.length;
+  if (letters.filter((c) => !OK_SCRIPT.test(c)).length / letters.length > 0.05) return true; // 우리 3개 언어에 없는 문자
+  if (lang === 'ko') return ratio(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u) > 0.3;
+  if (lang === 'ja') return ratio(/\p{Script=Hangul}/u) > 0.2;
+  return ratio(/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u) > 0.2;
 }

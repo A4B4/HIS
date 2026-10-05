@@ -152,3 +152,14 @@ test('runTurn streams the first sentence once and returns it', async () => {
   assert.deepEqual(sent, ['빵 맛있었구나!']);
   assert.equal(t.streamed, '빵 맛있었구나!');
 });
+
+test('garbled output detection (real GPU+Q4_K_M output 2026-10-05)', async () => {
+  const { looksGarbled } = await import('../guard');
+  assert.equal(looksGarbled('🌛 แล้วระそれでそれでดีทุก狀何Saldoization gustaría che furnishings擴之类的 కూడా 오늘은 那麼非常に', 'ko'), true);
+  assert.equal(looksGarbled('⛎ beiden apenas যথাযথ معمولی之时 diverses很多 indisc หลาย 이런幾乎又', 'ko'), true);
+  assert.equal(looksGarbled('개운하다니 다행이다 ㅎㅎ 낮잠 잘 자 😊', 'ko'), false);
+  assert.equal(looksGarbled('오늘 BTS 노래 들었어? iPhone 새로 샀다며!', 'ko'), false);
+  assert.equal(looksGarbled('今日はほんとにお疲れさま。ゆっくり休んでね', 'ja'), false);
+  assert.equal(looksGarbled("You did so well today. Let's rest, okay?", 'en'), false);
+  assert.equal(looksGarbled('今日は 오늘 那麼 非常に 何', 'ko'), true); // 한국어 답장에 한자·가나 범벅
+});
