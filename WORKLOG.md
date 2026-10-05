@@ -160,6 +160,8 @@
 
 - 2026-10-05: **논란 방지 화법 v8.0** (사용자 요청). base 규칙(정치·종교 논쟁·집단 비하·불법·노골적 성·실존 인물 비방에 의견 없음, 설교·딱 자르기 없이 기분 받고 넘어감) + 규칙 감지 시 지침 1개만: redirect = 어느 편도 X, 기분 한 마디 받아 주고 "아까 하던 얘기"(TopicTracker.anchor = 직전 그녀 메시지, 논란·맞장구 제외) 로 복귀해 질문 / advice = 결론 X, 걱정 + 약사·의사·변호사 권유. 논란 주제는 LLM 판단 생략. 위기 표현이 섞이면 위기 우선. 테스트 70. 출시 체크리스트(AI 고지·신고·18+·전문상담 아님·방침/약관·AAB·기기 제한·다운로드 화면)는 미착수
 
+- 2026-10-05: 구조 분석(GRAFT 없음 → `scripts/module-graph.ts`, `npm run graph`): 50모듈·3,904줄·순환 0·순수 30/네이티브 20. 허브: i18n(26)·logic(15)·persona(13). 조율 과밀: useChat 318줄·의존 19·hook 16개. 미사용: chatimport. ARCHITECTURE '구조 지도' + 리팩토링 후보 3개(useChat 분리, llm 분리, storage 도메인별)
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소

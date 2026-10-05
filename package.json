@@ -39,7 +39,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "tsx --test src/__tests__/*.test.ts",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "graph": "tsx scripts/module-graph.ts"
   },
   "private": true
 }
