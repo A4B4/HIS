@@ -40,9 +40,9 @@ call npx --yes expo prebuild -p android --no-install --clean
 if errorlevel 1 goto :fail
 
 echo [4/5] Building APK. First build compiles llama.cpp and can take 20-40 minutes.
-rem CPU variants: base + armv8 fallback + dotprod + dotprod/i8mm (8GB+ phones). Skips GPU/Hexagon and rare variants to cut build time.
+rem Variants: base + armv8 fallback + dotprod + dotprod/i8mm (CPU) + dotprod/i8mm/OpenCL (Adreno GPU; Hexagon part needs the Qualcomm SDK, skipped if absent)
 pushd android
-call gradlew.bat assembleRelease "-PrnllamaVariants=rnllama,rnllama_v8,rnllama_v8_2_dotprod,rnllama_v8_2_dotprod_i8mm"
+call gradlew.bat assembleRelease "-PrnllamaVariants=rnllama,rnllama_v8,rnllama_v8_2_dotprod,rnllama_v8_2_dotprod_i8mm,rnllama_v8_2_dotprod_i8mm_hexagon_opencl"
 set "RC=%ERRORLEVEL%"
 popd
 if not "%RC%"=="0" goto :fail

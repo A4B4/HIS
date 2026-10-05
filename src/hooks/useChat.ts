@@ -9,7 +9,7 @@ import { finalizeReply } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
 import { sense } from '../agent/MomentumSensor';
 import type { Lang } from '../i18n';
-import { getPerf, stats } from '../llm';
+import { getPerf, stats, unloadLlm } from '../llm';
 import { contextCandidates } from '../agent/ContextBudget';
 import { splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
@@ -26,7 +26,8 @@ import { clearMemory, loadMemory, loadVectors, markAsked, reflectPending } from 
 import { recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
-const IDLE_REFLECT_MS = 90_000; // 대화가 이만큼 멈추면 기억 돌아보기
+const IDLE_REFLECT_MS = 10 * 60_000; // 대화가 10분 멈추면 기억 돌아보기 (90초였을 때 쉴 때마다 1분 가까이 CPU 풀가동 → 발열·배터리)
+const UNLOAD_AFTER_MS = 5 * 60_000; // 앱을 떠나고 5분 지나면 모델(4.6GB) 메모리 반환
 const uid = () => Math.random().toString(36).slice(2);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -250,14 +251,22 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
   // 앱으로 돌아올 때(알림 탭 포함) 밀린 안부 확인, 앱을 떠날 때 기억 돌아보기 시도
   useEffect(() => {
     if (!ready) return;
+    let unloadTimer: ReturnType<typeof setTimeout> | undefined;
     const sub = AppState.addEventListener('change', (s) => {
+      clearTimeout(unloadTimer);
       if (s === 'active') {
         clearChatNotification(); // 앱을 열면 답장 알림 정리
         deliverDue();
+      } else if (s === 'background') {
+        reflect();
+        // 오래 안 쓰면 모델을 내려 메모리·배터리 절약 (다시 열면 첫 답장 때 약 8초 로드)
+        unloadTimer = setTimeout(() => !busy.current && unloadLlm().catch(() => {}), UNLOAD_AFTER_MS);
       }
-      else if (s === 'background') reflect();
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(unloadTimer);
+      sub.remove();
+    };
   }, [ready, deliverDue, reflect]);
 
   // 대화가 멈추면 (앱 켜둔 채) 기억 돌아보기
@@ -280,8 +289,11 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
     return () => clearTimeout(timer);
   }, [ready, deliverDue, timerTick, msgs.length]);
 
+  // 저장은 묶어서 (말풍선마다 대화 전체를 암호화·쓰기하지 않게)
   useEffect(() => {
-    if (restored.current) saveMsgs(msgs);
+    if (!restored.current) return;
+    const t = setTimeout(() => saveMsgs(msgs), 800);
+    return () => clearTimeout(t);
   }, [msgs]);
 
   const send = (text: string) => {

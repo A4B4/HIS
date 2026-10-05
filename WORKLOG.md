@@ -173,6 +173,8 @@
 
 - 2026-10-05: **진단 2차(v8.2, 13턴)**: 새 프롬프트 199~380토큰(이전 384~528) → 프롬프트 5.3~10초, 답장 준비 7~13초(약 40% 단축). 백그라운드 의심 2건(77초·251초, 생성 5.5 tok/s). 오류: ① "Cannot read property 'catch' of undefined" — llama.rn JSI(stopCompletion·load/saveSession)가 Promise 아닌 값 반환, GPU 전환 후 재로드 중 겹침 ② 빈 말풍선(생성 0토큰) ③ 판단 출력이 Gemma 생각 채널("<|channel>thought…") — json_schema·enable_thinking false에도, 27초 ④ GPU 켰는데 gpu:false ⑤ "오늘 노는 날인 거 알았니?" 질문 회피 ⑥ 빵집 질문 3연속 → 짧은 답 → 화제 전환. 조치 v8.3: quiet() 래퍼 / guard.cleanModelText(생각 채널 제거, 미완이면 '' → 재시도) / 빈 답장 throw → 재시도, 빈 말풍선 차단 / stats.gpuReason(reasonNoGPU)·stats.fgs(keepAlive 상태) 진단 / base "질문엔 먼저 바로 답, 모르면 모른다고" / TopicTracker terse(직전에 그가 물었는데 8자 이하 답 → waning). 테스트 73
 
+- 2026-10-05: **발열·배터리 최적화 + Android GPU**. 원인 점검: 기억 돌아보기가 대화 90초 멈출 때마다 실행(최대 40메시지 프롬프트 + 400토큰 생성 ≈ 1분 CPU 풀가동) → 10분 유휴·밀린 메시지 6개 이상·생성 256토큰으로 제한 / 앱 떠난 뒤 5분 지나면 모델 언로드(4.6GB 메모리 반환) / 대화 저장 800ms 묶기(말풍선마다 전체 암호화·쓰기 방지). GPU: llama.rn n_gpu_layers는 Android에서 OpenCL 변형이 로드돼야 작동 — 우리 빌드가 CPU 변형만 포함해 gpu:false였음 → install_preview.bat에 rnllama_v8_2_dotprod_i8mm_hexagon_opencl 추가(OpenCL 헤더·스텁 내장, Hexagon SDK 없으면 OpenCL만). 로더 조건: dotprod+i8mm+Hexagon지원 SoC+Adreno → S25 Ultra(SM8750) 해당. Adreno OpenCL은 **Q4_0/Q6_K만 가속** → Gemma-4-E4B Q4_0 GGUF 필요. GPU 켜면 kv_unified true·flash_attn off(세션 저장 호환). 진단: stats.lib(로드된 변형), sys, gpuReason
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
