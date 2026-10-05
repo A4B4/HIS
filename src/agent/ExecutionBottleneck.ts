@@ -1,5 +1,6 @@
-// 3단계 실행: 지각(1: 규칙 + LLM 욕구 판단) → 판단(2) → 판단 블록 + 기억 블록 조립 → 온디바이스 추론 → 후처리.
-// 반환값의 mood는 타이핑 호흡, event는 일정 안부 예약에 쓰인다.
+// 한 턴의 자율 사이클: 인지(규칙 지각 + 필요할 때만 LLM 판단) → 추론(태세·지침 결정, 실측 속도로 맥락 예산 배분)
+// → 행동(온디바이스 생성 → 가드레일: 추측 차단·단문·위기 안내). 상태 갱신(감정 기록·기억 정리·속도 학습)은 호출부(useChat·llm)가 이어서.
+// 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
 import { finalizeReply } from '../guard';
 import type { Lang } from '../i18n';
@@ -8,11 +9,13 @@ import type { MbtiType } from '../persona';
 import { sense, type Momentum } from './MomentumSensor';
 import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
 import { regulate, type Strategy } from './CognitiveRegulator';
+import { DEFAULT_PERF, freshHistoryTokens, judgeAllowed, planContext, type Candidate, type ContextPlan, type Perf } from './ContextBudget';
 
 export interface Turn {
   text: string; // 화면에 보낼 최종 답장 (분할 전)
   momentum: Momentum;
   strategy: Strategy;
+  plan: ContextPlan;
 }
 
 
@@ -24,13 +27,19 @@ export async function runTurn(
   type: MbtiType,
   now: Date = new Date(),
   aiSense = true, // LLM 욕구 판단 사용 (엔진이 지원할 때)
-  context = '', // 판단 블록 뒤 맥락: 장기 기억(memoryNote) + 말투(styleNote). 위기 때는 쓰지 않음
+  context: string | Candidate[] = '', // 판단 블록 뒤 맥락 후보: 기억·흐름·말투 (ContextBudget.contextCandidates). 위기 때는 쓰지 않음
+  perf: Perf = DEFAULT_PERF, // 기기 실측 속도 → 맥락 예산·판단 여부
 ): Promise<Turn> {
+  // 1) 인지
   const rules = sense(userText, now);
-  // 규칙이 확실하면 LLM 판단을 건너뜀 (지연 절약)
-  const momentum = aiSense && needsJudge(rules) ? mergeJudgement(rules, await judgeNeed(engine, history, lang, type)) : rules;
+  // 규칙이 확실하면, 또는 이 기기에서 판단이 너무 느리면 LLM 판단을 건너뜀
+  const momentum = aiSense && needsJudge(rules) && judgeAllowed(perf) ? mergeJudgement(rules, await judgeNeed(engine, history, lang, type)) : rules;
+  // 2) 추론: 태세·지침 + 예산 안의 맥락
   const strategy = regulate(momentum, lang);
-  const note = [strategy.note, strategy.stance === 'crisis' ? '' : context].filter(Boolean).join('\n');
-  const raw = await engine.reply(history, lang, type, note || undefined);
-  return { text: finalizeReply(userText, raw, lang), momentum, strategy };
+  const cands: Candidate[] = strategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
+  const plan = planContext(strategy.note, cands, lang, perf, freshHistoryTokens(history, lang));
+  // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
+  const raw = await engine.reply(history, lang, type, plan.note || undefined);
+  const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
+  return { text: finalizeReply(userText, raw, lang, evidence), momentum, strategy, plan };
 }

@@ -51,6 +51,7 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
     stats.warmMs != null && `warm ${(stats.warmMs / 1000).toFixed(1)}s`,
     stats.reflectMs != null && `memory ${(stats.reflectMs / 1000).toFixed(1)}s`,
     stats.embedMs != null && `embed ${stats.embedMs}ms`,
+    stats.ctx != null && `ctx ${stats.ctx}`,
     stats.gpu != null && `gpu ${stats.gpu ? 'on' : 'off'}`,
   ].filter(Boolean);
 

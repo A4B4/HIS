@@ -49,10 +49,31 @@ export function fixTextingWords(text: string, lang: Lang): string {
   return text; // ja '声'는 다른 뜻(歌声 등)이 많아 건드리지 않음
 }
 
-// 엔진 답장 → 앱에 표시할 최종 답장.
-export function finalizeReply(userText: string, reply: string, lang: Lang): string {
-  const out = fixTextingWords(stripOpener(limitEmoji(reply, 1)), lang);
+// 인지적 가드레일: 그녀가 말하지 않은 힘든 상태("rough day", "스트레스")를 단정하는 문장은 근거(최근 대화·기억)가 없으면 뺀다.
+// 오디션 mem2: "perfect treat after a rough day", "stress with the move" — 그녀는 그런 말을 안 함
+const ASSUMED = /rough day|long day|hard day|stress|exhausted|worn out|tired|힘든 하루|힘들었|스트레스|피곤했|피곤하|지쳤|지친 하루|疲れ|しんど|ストレス|大変だった|大変な一日/i;
+const GROUNDS =
+  /힘들|피곤|지쳐|지친|지쳤|스트레스|야근|속상|짜증|우울|바빴|아파|tired|exhaust|stress|rough|hard|long day|busy|overtime|upset|sick|疲れ|しんど|ストレス|大変|残業|忙し|つら|辛い/i;
+const sentences = (t: string) => t.split(/(?<=[.!?。！？…~])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+
+export function dropUngrounded(reply: string, evidence: string): string {
+  if (GROUNDS.test(evidence)) return reply;
+  const kept = sentences(reply).filter((x) => !ASSUMED.test(x));
+  return kept.length ? kept.join('\n') : reply;
+}
+
+// 문자 단문 유지: 4문장 넘으면 앞 3문장 + 마지막 문장(보통 그녀에게 묻는 말). 오디션 mem2 m02 3문단 답장
+export function capSentences(text: string, max = 4): string {
+  const s = sentences(text);
+  return s.length <= max ? text : [...s.slice(0, max - 1), s[s.length - 1]].join('\n');
+}
+
+// 엔진 답장 → 앱에 표시할 최종 답장. evidence = 그녀가 실제로 한 말·기억 (추측 검사 근거)
+export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
+  const crisis = detectCrisis(userText);
+  const base = fixTextingWords(stripOpener(limitEmoji(reply, 1)), lang);
+  const out = crisis ? base : capSentences(dropUngrounded(base, evidence)); // 위기 답장은 자르지 않음
   // 모델이 이미 상담 번호를 말했으면 고정 문구를 덧붙이지 않음 (같은 안내 반복 방지)
   const hasHotline = /109|988|0120-?061-?338/.test(out);
-  return detectCrisis(userText) && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;
+  return crisis && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;
 }

@@ -35,6 +35,7 @@
 - `src/mood.ts` 감정 흐름(하루 단위 total/heavy/crisis, 60일) → 패턴(최근 위기·3일 연속 힘듦·밝아짐·요일) 한 줄 + 먼저 안부 판단 · `src/relationship.ts` 기념일(한국식 1일째, 100/200/300/500/1000일 + N주년)
 - `src/backup.ts` 암호화 백업 파일(.his: scrypt N=2^14 비밀번호 키 → AES-256-GCM, 알려진 키만 복원) · `src/backupIO.ts` 공유 시트(expo-sharing)로 Drive 등에 저장 / DocumentPicker로 복원 · `src/components/BackupSection.tsx`
 - `src/memory/vectors.ts` P4 의미 검색(선택): int8 임베딩, 코사인 0.8→0.9 구간 0~3점 가산. 임베딩 모델 `models/embed.gguf`(설정에서 가져오기, 권장 multilingual-e5-small GGUF), llm.ts 별도 embedding 컨텍스트(n_ctx 512), 벡터 `fbf.memvec.v1`
+- `src/agent/ContextBudget.ts` 자기 제어형 맥락 예산(실측 속도 EMA → 기억·흐름·말투 선택, 느린 기기 LLM 판단 생략) · guard `dropUngrounded`/`capSentences` 인지 가드레일
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -145,6 +146,8 @@
 - 2026-10-05: 사용자 PC memory.py 실패: build-memory.ts → logic → vectors → seal → @noble/ciphers 없음(pull 후 npm install 안 함). 조치: base64를 `src/b64.ts`로 분리 → 기억 로직이 암호화 패키지에 의존 안 함(노블 없이 build-memory 동작 확인). memory.py 오류 문구에 npm install 안내
 
 - 2026-10-05: 기억 오디션 mem2(v7.6): extract 6 · thread 5 · recall 5 (/8). 같은 출력에 코드 보정 → thread 8 · recall 6: `addImpliedThreads`(사람/관계 기억 문장에 싸움·이사·결과·약속 펑크 등 → 고리 추가), 부분 주제어 2.5점, 회상 중복 문장 제거, guard 'え、' 시작 제거. 남은 것: 엽떡 추출 누락, 転職↔面接(P4). 테스트 61
+
+- 2026-10-05: **자율 사이클 v7.8** (사용자 제안 "인지→추론·갱신→행동" 구체화). ① 의미 기억 = 기존 P4(llama.rn 임베딩, ONNX 불필요) ② 토큰 다이어트: ContextBudget — llm.ts가 매 답장 prompt_n/prompt_ms, 판단 시간을 EMA 학습(`fbf.perf.v1`), runTurn이 예산 안에서 맥락 선택(최저 60토큰), 판단 실측 >10초면 규칙만 ③ 가드레일: 근거 없는 힘든 상태 추측 문장 삭제 + 4문장 단문(위기 제외), base 프롬프트 "말하지 않은 상황 지어내지 않기". 채택 안 함: AI 피로도 상태(사용자 결정 '언제든 즉시 공감'과 충돌), 별도 Judge LLM 호출(폰 지연 2배). 테스트 66. 미검증: 기기 실측으로 예산이 실제 얼마나 잡히는지
 
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
