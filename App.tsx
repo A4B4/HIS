@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors } from './src/theme';
-import { fmtDate, t } from './src/i18n';
+import { detectLang, fmtDate, t } from './src/i18n';
 import { isFirstInGroup, needsDateDivider, showTime, type Msg } from './src/logic';
 import { DEFAULT_NAMES } from './src/persona';
 import { mockEngine } from './src/engine';
-import { createLlamaEngine, llmSupported } from './src/llm';
+import { createLlamaEngine, llmSupported, onLlmPhase, type LlmPhase } from './src/llm';
 import { modelStatus, type ModelStatus } from './src/model';
 import { useSettings } from './src/hooks/useSettings';
 import { useChat } from './src/hooks/useChat';
@@ -17,12 +17,22 @@ import { Typing } from './src/components/Typing';
 import { DateDivider } from './src/components/DateDivider';
 import { ChatHeader } from './src/components/ChatHeader';
 import { InputBar } from './src/components/InputBar';
+import { Notice } from './src/components/Notice';
+import { Intro } from './src/components/Intro';
 import { SettingsScreen } from './src/components/SettingsScreen';
 
 // 백업 복원 시 key를 바꿔 화면 전체를 저장소에서 다시 불러옴
 export default function App() {
   const [epoch, setEpoch] = useState(0);
-  return <Main key={epoch} onRestored={() => setEpoch((n) => n + 1)} />;
+  // 앱을 켤 때 한 번 브랜드 인트로 (백업 복원으로 Main이 다시 그려질 땐 안 나옴). 그동안 Main은 뒤에서 설정·모델을 준비
+  const [intro, setIntro] = useState(true);
+  const endIntro = useCallback(() => setIntro(false), []);
+  return (
+    <>
+      <Main key={epoch} onRestored={() => setEpoch((n) => n + 1)} />
+      {intro && <Intro lang={detectLang()} onDone={endIntro} />}
+    </>
+  );
 }
 
 function Main({ onRestored }: { onRestored: () => void }) {
@@ -60,6 +70,22 @@ function Main({ onRestored }: { onRestored: () => void }) {
     ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview,
     userName: settings.userName, askedName: settings.askedName, patch,
   });
+  // 공지 띠: 남친을 깨우는 중(예열·불러오기)이면 이유를 알려 줌 — 1.5초 넘게 걸릴 때만 (평소 0.2초면 깜빡이지 않게)
+  const [phase, setPhase] = useState<LlmPhase>('idle');
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onLlmPhase((p) => {
+      clearTimeout(timer);
+      if (p === 'idle') setPhase('idle');
+      else timer = setTimeout(() => setPhase(p), 1500);
+    });
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
+  }, []);
+  const noticeKey = phase === 'warming' ? 'noticeWarm' : phase === 'loading' ? 'noticeLoad' : llmSupported() && modelChecked && model !== 'ready' ? 'noticeNoModel' : null;
+
   const listRef = useRef<FlatList<Msg>>(null);
   // 맨 아래를 보고 있을 때만 새 말풍선에 따라 내려감 — 위로 올려 지난 대화를 볼 때 끌려 내려가지 않게
   // (진단 6차: 말풍선·'입력 중…'이 바뀔 때마다 scrollToEnd → 스크롤이 잘 안 올라감)
@@ -80,6 +106,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar style="dark" />
         <ChatHeader name={name} settingsLabel={t(lang, 'settings')} onSettings={() => setShowSettings(true)} />
+        {noticeKey && <Notice text={t(lang, noticeKey).replace('{name}', name)} busy={noticeKey !== 'noticeNoModel'} />}
         {/* Android도 padding: 엣지투엣지(SDK 기본)에선 시스템 adjustResize가 화면을 줄여주지 않아 키보드가 대화를 덮음 */}
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <FlatList

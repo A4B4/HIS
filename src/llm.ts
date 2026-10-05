@@ -92,12 +92,30 @@ export function llmSupported() {
   return Platform.OS === 'android' || Platform.OS === 'ios';
 }
 
+// 사용자에게 보이는 준비 상태 (화면 위 공지 띠): 모델 불러오기(약 10초)·예열(첫 실행·업데이트 후 약 30초)
+// "처음에 느리면 바로 지운다"(사용자) → 기다리는 이유를 알려 줌
+export type LlmPhase = 'idle' | 'loading' | 'warming';
+let phase: LlmPhase = 'idle';
+const phaseSubs = new Set<(p: LlmPhase) => void>();
+function setPhase(p: LlmPhase) {
+  phase = p;
+  phaseSubs.forEach((f) => f(p));
+}
+export function onLlmPhase(f: (p: LlmPhase) => void): () => void {
+  phaseSubs.add(f);
+  f(phase);
+  return () => {
+    phaseSubs.delete(f);
+  };
+}
+
 export async function loadLlm(): Promise<LlamaContext> {
   if (ctx) return ctx;
   if (loading) return loading;
   if (releasing) await releasing.catch(() => {}); // 4.6GB 두 벌 동시 적재 방지
   if (ctx) return ctx;
   if (loading) return loading;
+  setPhase('loading');
   loading = (async () => {
     await loadPerf();
     await loadGpu();
@@ -126,6 +144,7 @@ export async function loadLlm(): Promise<LlamaContext> {
     return await loading;
   } finally {
     loading = null;
+    setPhase('idle');
   }
 }
 
@@ -205,6 +224,14 @@ function run<T>(fn: (c: LlamaContext) => Promise<T>, background = false): Promis
 // 앱을 다시 열 때 고정 프롬프트 계산을 건너뛰도록 KV 상태를 파일로 보관
 // 파일 이름 = 계산 설정 지문: 백엔드(GPU면 kv_unified·flash_attn도 다름)·n_ctx·llama.rn 빌드. 프롬프트가 바뀌는 건 llama.rn이 토큰 비교로 알아서 재계산
 async function warmContext(c: LlamaContext, lang: Lang, type: MbtiType, name: string) {
+  setPhase('warming');
+  try {
+    await warmInner(c, lang, type, name);
+  } finally {
+    setPhase('idle');
+  }
+}
+async function warmInner(c: LlamaContext, lang: Lang, type: MbtiType, name: string) {
   const t0 = Date.now();
   const { BuildInfo } = await import('llama.rn');
   const path = sessionPath(`${gpuOn ? 'gpu' : 'cpu'}-${N_CTX}-${BuildInfo.number}`);
