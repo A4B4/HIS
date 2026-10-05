@@ -104,7 +104,8 @@ test('runTurn: LLM judge decides only uncertain cases; falls back to rules on ba
   });
   const t = await runTurn(mk('{"need":"comfort","about_him":false}'), [], scen.s20.ko, 'ko', 'ENFJ', NOW);
   assert.equal(t.strategy.stance, 'comfort');
-  assert.match(notes.at(-1)!, /위로받고 싶음/);
+  assert.match(notes.at(-1)!, /PLAN: need=<need> move=<move>/); // v10: 욕구 대응표는 system, 판단 블록엔 "판단 한 줄 먼저" + 단서
+  assert.match(notes.at(-1)!, /Hints from quick rules/);
   assert.ok(t.text.startsWith('많이 힘들었지 🥺'));
   const f = await runTurn(mk('garbage'), [], scen.s20.ko, 'ko', 'ENFJ', NOW);
   assert.equal(f.momentum.source, 'rules');

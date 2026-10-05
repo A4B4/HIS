@@ -7,9 +7,9 @@ import { dropAdvice, dropQuestions, dropRepeatProbe, dropRepeats, finalizeReply,
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import { callNameLine, type MbtiType } from '../persona';
-import { sense, withInertia, type Momentum } from './MomentumSensor';
+import { NEEDS, sense, withInertia, type Momentum, type Need } from './MomentumSensor';
 import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
-import { regulate, type Strategy } from './CognitiveRegulator';
+import { MOVES, regulate, ruleMove, selfPlanNote, type Move, type Strategy } from './CognitiveRegulator';
 import { topicFlow } from './TopicTracker';
 import { DEFAULT_PERF, freshHistoryTokens, judgeAllowed, planContext, type Candidate, type ContextPlan, type Perf } from './ContextBudget';
 
@@ -43,31 +43,52 @@ export async function runTurn(
   const rules = withInertia(sense(userText, now), userText, earlier, now.getTime()); // 짧은 맞장구는 직전 무거운 태세 유지
   // 규칙이 확실하면, 또는 이 기기에서 판단이 너무 느리면 LLM 판단을 건너뜀
   const momentum = aiSense && needsJudge(rules) && judgeAllowed(perf) ? mergeJudgement(rules, await judgeNeed(engine, history, lang, type)) : rules;
-  // 2) 추론: 태세·지침 + 예산 안의 맥락
-  const strategy = regulate(momentum, lang, topicFlow(history, userText));
-  const cands: Candidate[] = strategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
+  // 2) 추론: 규칙은 단서·안전장치, 판단은 모델이 답장 첫 줄(PLAN)에서 스스로 — v10 자율 판단 (별도 판단 호출 없음, +10토큰)
+  const flow = topicFlow(history, userText);
+  const rulesStrategy = regulate(momentum, lang, flow);
+  const forced = rulesStrategy.stance === 'crisis' || rulesStrategy.stance === 'space' || !!momentum.sensitive; // 안전: 규칙 고정
+  const cands: Candidate[] = rulesStrategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
   const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
   // 지금 시각 (진단 6차: 저녁 8시에 "혹시 아침 일찍 가려고?") + 한동안 이름을 안 불렀으면 이번에 부르기
   const clock = `${NOW_LABEL[lang]} ${prompts.weekdays[lang][now.getDay()]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const mandatory = [strategy.note, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
+  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum));
+  const mandatory = [note, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
   const plan = planContext(mandatory, cands, lang, perf, freshHistoryTokens(history, lang));
+  // 모델의 할 일 → 최종 할 일: 자러 가면 마무리 고정, 직전에 물었으면 이번엔 묻지 않음(취조 방지, "궁금해?"면 예외)
+  const finalMove = (m: Move | undefined): Move => {
+    if (flow.closing) return 'wrapup';
+    const mv = m ?? ruleMove(rulesStrategy);
+    return mv === 'ask' && flow.asked && !flow.invite ? 'listen' : mv;
+  };
+  // 스트리밍 첫 문장용(최종 판단 전): 마무리, 또는 들어 주기 + (규칙상 힘든 얘기·직전에 물음)이면 질문 문장은 먼저 안 보냄
+  const silent = (mv: Move) => mv === 'wrapup' || (mv === 'listen' && (!!flow.asked || ['comfort', 'reassurance', 'crisis'].includes(rulesStrategy.stance)));
   // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
-  // 질문 금지 턴: 들어 주기·답이 짧아짐·마무리 — 모델이 물어도 코드로 뺌
-  const noQuestion = strategy.directives.some((d) => d === 'listen' || d === 'waning' || d === 'goodnight');
   let streamed: string | undefined;
   const onText = onFirst
     ? (soFar: string) => {
         if (streamed) return;
-        const s = firstSentence(soFar);
-        if (s && sentenceOk(s, evidence, recentBf, lang) && !(noQuestion && /[?？]/.test(s))) {
+        const p = readPlan(soFar);
+        if (!p) return; // 판단 줄을 아직 쓰는 중
+        const s = firstSentence(p.body);
+        if (s && sentenceOk(s, evidence, recentBf, lang) && !(silent(finalMove(p.move)) && /[?？]/.test(s))) {
           streamed = s;
           onFirst(s);
         }
       }
     : undefined;
-  const raw = await engine.reply(history, lang, type, plan.note || undefined, onText);
-  const heavy = strategy.stance === 'comfort' || strategy.stance === 'reassurance';
+  const out = await engine.reply(history, lang, type, plan.note || undefined, onText);
+  const self = readPlan(out, true)!;
+  // 욕구: 안전은 규칙 고정, 규칙이 확실하면 규칙, 모르면 모델 (PC 120문장: 하이브리드 112 vs 모델만 103 vs 규칙만 84 — audition/RESULTS.md)
+  const useSelf = !forced && needsJudge(momentum) && !!self.need;
+  const need = forced ? rulesStrategy.stance : useSelf ? self.need! : momentum.need;
+  const move = finalMove(self.move);
+  const decided: Momentum = useSelf ? { ...momentum, need, source: 'self' } : momentum;
+  const strategy: Strategy = { ...rulesStrategy, stance: need, move };
+  const raw = self.body;
+  const heavy = need === 'comfort' || need === 'reassurance' || need === 'crisis';
+  // 질문 삭제: 마무리, 또는 '들어 주기'인데 힘든 얘기이거나 직전에 물었을 때. 가벼운 일상에선 모델이 묻게 둠 (실험: listen 101/120로 쏠림 → 다 막으면 대화가 수동적)
+  const noQuestion = move === 'wrapup' || (move === 'listen' && (heavy || !!flow.asked));
   // 그녀 말을 그대로 따라 하는 문장도 뺌 (진단 6차: "달리고있음 / 아무 생각이 나지않아" → 남친이 같은 두 줄을 그대로 보냄)
   const recentHer = history.slice(-6).filter((m) => m.sender === 'me').map((m) => m.text);
   const cleaned = dropRepeatProbe(dropRepeats(finalizeReply(userText, raw, lang, evidence), [...recentBf, ...recentHer]), recentBf);
@@ -75,5 +96,18 @@ export async function runTurn(
   const text = noQuestion ? dropQuestions(advised) : advised;
   if (!text.trim() && !streamed) throw new Error('empty reply');
   if (looksGarbled(text, lang)) throw new Error('garbled reply'); // 깨진 출력은 보내지 않음 → 호출부가 다시 시도 // 실기기: 빈 말풍선 → 호출부가 다시 시도
-  return { text, momentum, strategy, plan, streamed };
+  return { text, momentum: decided, strategy, plan, streamed };
+}
+
+// 모델 출력 첫 줄의 판단("PLAN: need=comfort move=listen")을 읽고 떼어 냄. 스트리밍 중 아직 쓰는 중이면 null
+// 형식을 안 지키면 판단 없이 본문 그대로 (규칙 기본값으로 진행)
+const PLAN_LINE = /^\s*PLAN:\s*need\s*=\s*([a-z]+)\W+move\s*=\s*([a-z]+)[^\n]*(\n|$)/i;
+export function readPlan(text: string, final = false): { need?: Need; move?: Move; body: string } | null {
+  const t = text.trimStart();
+  if (!final && /^P(L(A(N(:[^\n]*)?)?)?)?$/i.test(t)) return null;
+  const m = t.match(PLAN_LINE);
+  if (!m) return { body: text };
+  const need = NEEDS.includes(m[1].toLowerCase() as Need) ? (m[1].toLowerCase() as Need) : undefined;
+  const move = MOVES.includes(m[2].toLowerCase() as Move) ? (m[2].toLowerCase() as Move) : undefined;
+  return { need, move, body: t.slice(m[0].length) };
 }

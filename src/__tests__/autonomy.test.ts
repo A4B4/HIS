@@ -287,3 +287,44 @@ test('diag 7: wind-down → goodnight without questions; her question → answer
   assert.ok(!isChatMeta({ key: '승진시험', text: '승진시험 칠 예정이야' }));
   assert.deepEqual(dropChatMeta({ memories: [{ kind: 'relationship', key: '대화 속도', text: '자연스럽게 나타나도록 해', weight: 2 }, { kind: 'person', key: '최예나', text: '최예나 캐치캐치 노래들으면서', weight: 1 }], resolved: [] }).memories.map((m) => m.key), ['최예나']);
 });
+
+test('v10 self-judgment: model writes PLAN first, code reads it, enforces it, and hides it', async () => {
+  const { readPlan } = await import('../agent/ExecutionBottleneck');
+  const { systemPrompt } = await import('../persona');
+  assert.match(systemPrompt('ko', 'ENFJ', '하준'), /\[욕구별 대응법\][\s\S]*- comfort: \[욕구: 위로받고 싶음\]/); // 대응표는 system(캐시)
+  assert.equal(readPlan('PL'), null); // 판단 줄을 쓰는 중
+  assert.deepEqual(readPlan('PLAN: need=comfort move=listen\n그랬구나 ㅠㅠ'), { need: 'comfort', move: 'listen', body: '그랬구나 ㅠㅠ' });
+  assert.deepEqual(readPlan('그냥 답장', true), { body: '그냥 답장' }); // 형식 안 지킴 → 규칙 기본값
+  const run = async (out: string, text: string, history: Msg[] = []) => {
+    const sent: string[] = [];
+    const fake: Engine = { reply: async (_h, _l, _t, _n, onText) => { for (let i = 1; i <= out.length; i++) onText?.(out.slice(0, i)); return out; } };
+    const h: Msg[] = [...history, { id: 'u', sender: 'me', text, ts: 9 }];
+    const t = await runTurn(fake, h, text, 'ko', 'ENFJ', new Date('2026-10-07T19:00:00'), false, [], DEFAULT_PERF, (s) => sent.push(s));
+    return { t, sent };
+  };
+  // 규칙은 '일상'으로 보지만 모델이 안심 필요로 판단 → 모델 판단 채택, 들어 주기라 질문은 코드로 삭제, PLAN 줄은 안 보임
+  const a = await run('PLAN: need=reassurance move=listen\n그렇게 생각했다니 마음이 쓰인다 🥺\n어떤 상황에서 그랬어?', '요즘 내가 좀 별로인 것 같아');
+  assert.equal(a.t.strategy.stance, 'reassurance');
+  assert.equal(a.t.momentum.source, 'self');
+  assert.equal(a.t.strategy.move, 'listen');
+  assert.doesNotMatch(a.t.text, /PLAN|\?/);
+  assert.deepEqual(a.sent, ['그렇게 생각했다니 마음이 쓰인다 🥺']);
+  // 자러 간다는데 모델이 'ask'를 골라도 마무리로 고정
+  const b = await run('PLAN: need=connect move=ask\n잘 자 자기야 😴\n내일 뭐 할 거야?', '나 이제 잘게');
+  assert.equal(b.t.strategy.move, 'wrapup');
+  assert.doesNotMatch(b.t.text, /\?/);
+  // 위기는 모델 판단과 무관하게 규칙 고정 (안전)
+  const c = await run('PLAN: need=playful move=ask\n무슨 일 있었어?', '다 끝내버리면 편해질까');
+  assert.equal(c.t.strategy.stance, 'crisis');
+  // 직전에 남친이 물었으면 모델이 또 물으려 해도 이번엔 들어 주기
+  const d = await run('PLAN: need=connect move=ask\n오 좋다 ㅎㅎ\n어디로 갔어?', '산책 다녀왔어', [{ id: 'b', sender: 'bf', text: '오늘 뭐 했어?', ts: 1 }]);
+  assert.equal(d.t.strategy.move, 'listen');
+  assert.equal(d.t.text, '오 좋다 ㅎㅎ');
+  // 가벼운 일상 + 직전에 안 물었으면 '들어 주기'여도 질문 허용 (수동적인 대화 방지)
+  const e = await run('PLAN: need=connect move=listen\n산책 좋다 ㅎㅎ\n어디로 갔어?', '산책 다녀왔어');
+  assert.match(e.t.text, /어디로 갔어\?/);
+  // 규칙이 확실하면(자책) 모델이 다르게 봐도 규칙 욕구
+  const f = await run('PLAN: need=comfort move=listen\n그렇게 생각하지 마 🥺', '다 내 탓이야 내가 다 망쳤어');
+  assert.equal(f.t.strategy.stance, 'reassurance');
+  assert.notEqual(f.t.momentum.source, 'self');
+});

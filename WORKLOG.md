@@ -218,6 +218,7 @@
   ⑤ **대화 피드백이 기억에 남음**("relationship:대화 속도") → `dropChatMeta`(추출 시) + loadMemory에서 기존 항목 제외(먼저 묻는 안부에 쓰일 위험)
   ⑥ 긴 대화 스크롤: Bubble `memo` + toggleLike `useCallback`
   우선순위: goodnight > answer > carry > waning > listen/dig. 테스트 85, 규칙 84/120 유지. OVERVIEW 기능표 갱신. 미착수(후보): LLM 판단 재측정(perf.judgeMs가 v8.1 때 27초로 고정 → 영원히 규칙만; 유휴 시간에 재측정 검토), "연결되는 부분이 어색해" 같은 애매한 메타 기억
+- 2026-10-06: **v10 자율 판단 코어** (사용자: 미세 수정이 아니라 선제적 자율 판단 AI를 완성해 달라). 진단: 증상마다 규칙을 덧대 온 근본 원인 = 폰에서 LLM 판단이 꺼져 있음(별도 호출 27초 → 규칙만). 설계: **답장 생성 한 번에 '생각하고 말하기'** — 모델이 첫 줄에 "PLAN: need=<8욕구> move=answer|listen|ask|wrapup"을 쓰고 이어서 답장. 욕구별 대응표(stances)는 system에 고정(`persona.needTable`, KV 캐시라 매 턴 비용 0), 판단 블록(`CognitiveRegulator.selfPlanNote`)엔 상황 지침(의도·논란·화제 전환) + 규칙 단서 Hints(need probably X / unclear, 물었음, 자러 감, 직전에 물음…) + `prompts.plan_instruction`. runTurn: `readPlan`으로 첫 줄 해석·제거(스트리밍 중엔 판단 줄 완성까지 대기), 욕구 = 안전(위기·거리두기·논란) 규칙 고정 / 규칙 확실하면 규칙 / 모르면 모델(source 'self'), 할 일 = 자러 감이면 wrapup 고정, 직전에 물었으면 ask→listen, 판단 줄 없으면 `ruleMove`(규칙 기본값). 질문 삭제 = wrapup 또는 (listen + 힘든 얘기·직전에 물음). 진단 trace에 `move`. **PC 검증(selfplan.py, 120문장)**: 형식 120/120, 하이브리드 112/120(93%) vs 규칙만 84, 규칙 모르는 47문장 11→39, PLAN 9토큰. 상세 audition/RESULTS.md. 테스트 86. 첫 실행 때 system이 길어져 예열 1회 +20~30초(이후 캐시). 미검증: 폰에서 실제 대화 품질·속도, listen 쏠림이 일상 대화에서 체감되는지
 
 ## TODO
 0. reflectMs 833초 원인: 측정이 큐 대기·모델 로드까지 포함했음 → v8.6에서 생성만 측정 + `stats.reflectInfo`(프롬프트 토큰·ms, 생성 토큰·속도, 앱 상태). 다음 진단으로 실제 원인(백그라운드 CPU 저하 vs 프롬프트 과다) 판단 — 발열 직결

@@ -14,6 +14,7 @@ export interface Strategy {
   directives: DirectiveKey[];
   selfDisclosure: boolean; // 남친 자신의 하루 얘기 허용 여부
   note: string; // 마지막 user 턴에 붙일 판단 블록
+  move?: Move; // v10: 이번 턴 할 일 (모델 판단 또는 규칙 기본값, 최종)
 }
 
 const ORDER: Intent[] = ['self_blame', 'complaint', 'reassure_check', 'subtext', 'jealousy', 'appearance', 'anniversary'];
@@ -48,8 +49,39 @@ export function regulate(m: Momentum, lang: Lang, flow: TopicFlow = { invite: fa
   return { stance, directives, selfDisclosure, note: block(stance, directives, lang, m.carry) };
 }
 
-function block(stance: Stance, keys: DirectiveKey[], lang: Lang, anchor?: string): string {
+// ---------- v10 자율 판단: 모델이 답장 첫 줄에 스스로 판단(PLAN: need move), 규칙은 단서·안전장치 ----------
+export type Move = 'answer' | 'listen' | 'ask' | 'wrapup';
+export const MOVES: Move[] = ['answer', 'listen', 'ask', 'wrapup'];
+const MOVE_KEYS: DirectiveKey[] = ['dig', 'listen', 'waning', 'answer', 'goodnight'];
+
+// 판단 한 줄이 없을 때(형식 실패)의 기본값 = 규칙이 고른 할 일
+export function ruleMove(s: Strategy): Move {
+  if (s.directives.includes('goodnight')) return 'wrapup';
+  if (s.directives.includes('answer')) return 'answer';
+  if (s.directives.includes('dig') || s.directives.includes('carry')) return 'ask';
+  return 'listen';
+}
+
+// 모델에게 주는 판단 블록: 상황 지침(의도·논란·화제 전환) + 규칙 단서 + "판단 한 줄 먼저". 욕구 대응표는 system(캐시)에 있음
+// 위기·거리두기·논란은 규칙이 고정(안전) → 그 욕구 지침을 그대로 넣음
+export function selfPlanNote(s: Strategy, m: Momentum, flow: TopicFlow, lang: Lang, ruleConfident: boolean): string {
+  const forced = s.stance === 'crisis' || s.stance === 'space' || !!m.sensitive;
+  const keys = s.directives.filter((k) => !MOVE_KEYS.includes(k));
+  const hints = [
+    forced ? `need=${s.stance} (fixed)` : ruleConfident ? `need probably ${m.need}` : 'need unclear',
+    flow.question && 'she asked you something',
+    flow.closing && 'she is going to sleep or leaving (move=wrapup)',
+    flow.asked && !flow.invite && 'you asked a question last turn (prefer listen)',
+    flow.invite && 'she wants you to ask',
+    flow.waning && 'her replies got short',
+    m.carry && 'she was upset just before (see note above)',
+  ].filter(Boolean);
+  const plan = prompts.plan_instruction.replace('{needs}', prompts.need_order.join('|')).replace('{hints}', hints.join('; '));
+  return block(forced ? s.stance : null, keys, lang, m.carry ?? flow.anchor, plan); // anchor: 화제 전환 챙기기 / 논란 후 복귀할 화제
+}
+
+function block(stance: Stance | null, keys: DirectiveKey[], lang: Lang, anchor?: string, tail?: string): string {
   const topic = anchor ? `"${anchor.replace(/"/g, "'")}"` : prompts.anchor_default[lang];
-  const lines = [prompts.stances[stance][lang], ...keys.map((k) => prompts.directives[k][lang].replace('{anchor}', topic))];
-  return `${prompts.directive_label[lang]}\n${lines.join('\n')}`;
+  const lines = [stance ? prompts.stances[stance][lang] : '', ...keys.map((k) => prompts.directives[k][lang].replace('{anchor}', topic)), tail ?? ''];
+  return `${prompts.directive_label[lang]}\n${lines.filter(Boolean).join('\n')}`;
 }

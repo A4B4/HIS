@@ -224,7 +224,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
             stats.ctx = `${r.plan.used}/${r.plan.budget}tok${r.plan.dropped ? ` -${r.plan.dropped}` : ''}`;
             const judged = (stats.judgeCount ?? 0) > judgesBefore;
             addTrace({
-              ts: t0, lang: l, need: r.momentum.need, source: r.momentum.source, stance: r.strategy.stance, directives: r.strategy.directives,
+              ts: t0, lang: l, need: r.momentum.need, source: r.momentum.source, stance: r.strategy.stance, directives: r.strategy.directives, move: r.strategy.move,
               judged, judgeMs: judged ? stats.judgeMs : undefined, promptTokens: stats.promptTokens, promptMs: stats.promptMs,
               tokPerSec: stats.tokPerSec, predicted: stats.predicted, ctx: stats.ctx, turnMs: Date.now() - t0,
             });

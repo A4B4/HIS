@@ -31,7 +31,7 @@ export interface Momentum {
   event: ScheduledEvent | null;
   need: Need; // 그녀의 욕구 (LLM 판단 또는 규칙 추정)
   aboutHim: boolean; // 남친의 하루를 묻거나 챙기는 말
-  source: 'rules' | 'llm' | 'inertia'; // inertia = 직전 무거운 욕구를 이어감 (진단 trace에 표시)
+  source: 'rules' | 'llm' | 'inertia' | 'self'; // inertia = 직전 무거운 욕구를 이어감, self = 모델이 답장 첫 줄에서 스스로 판단 (v10)
   sensitive: Sensitive | null; // 논란 주제 (화제 돌리기)
   carry?: string; // 화제를 바꿨지만 바로 전에 힘들어했던 말 → 한 번만 챙기기 (withInertia)
 }

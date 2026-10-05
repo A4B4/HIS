@@ -7,6 +7,7 @@ export interface TraceEntry {
   source: string; // rules | llm
   stance: string;
   directives: string[];
+  move?: string; // v10: 이번 턴 할 일 (answer·listen·ask·wrapup) — source 'self'면 모델이 스스로 판단
   judged: boolean; // 이 턴에 LLM 판단 호출
   judgeMs?: number;
   promptTokens?: number;
