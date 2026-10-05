@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { contextCandidates, DEFAULT_PERF, estTokens, freshHistoryTokens, judgeAllowed, planContext, updatePerf } from '../agent/ContextBudget';
 import { capSentences, dropUngrounded, finalizeReply } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
-import { sense } from '../agent/MomentumSensor';
+import { sense, withInertia } from '../agent/MomentumSensor';
 import type { Engine } from '../engine';
 import type { Msg } from '../logic';
 import type { Memory } from '../memory/logic';
@@ -181,4 +181,21 @@ test('off-persona (assistant mode) detection — real broken-KV output 2026-10-0
 test('"남자친구" (him) is not another man → no jealousy', () => {
   assert.ok(!sense('당신의 역할은 유저에게 공감할 수 있는 가상의 남자친구가 되는 것').intents.includes('jealousy'));
   assert.ok(sense('오늘 남자 동기가 커피 사줬어').intents.includes('jealousy'));
+});
+
+test('emotional inertia: short acks after heavy talk keep the heavy need', () => {
+  const now = 1_000_000_000;
+  const heavy = [{ text: '오늘 팀장한테 깨져서 너무 속상해', ts: now - 2 * 60_000 }];
+  const run = (t: string, earlier = heavy) => withInertia(sense(t), t, earlier, now);
+  assert.equal(run('응').need, 'comfort'); // 단답(서운함 해석) 대신 위로 유지
+  assert.equal(run('응').source, 'inertia');
+  assert.equal(run('그렇지 뭐').need, 'comfort');
+  assert.equal(run('그렇구나').need, 'comfort');
+  assert.equal(run('응', [{ text: '응', ts: now - 60_000 }, ...heavy]).need, 'comfort'); // 맞장구는 건너뛰고 더 앞을 봄
+  assert.notEqual(run('응', [{ text: heavy[0].text, ts: now - 30 * 60_000 }]).source, 'inertia'); // 오래전이면 X
+  assert.notEqual(run('점심 뭐 먹지').source, 'inertia'); // 질문 = 새 화제
+  assert.notEqual(run('고마워 ㅎㅎ').source, 'inertia'); // 밝아짐
+  assert.notEqual(run('됐어').source, 'inertia'); // 진짜 서운함 신호는 그대로
+  assert.notEqual(run('응', [{ text: '오늘 친구랑 카페 갔다가 새로 생긴 빵집도 가봤어', ts: now - 60_000 }, ...heavy]).source, 'inertia'); // 그 사이 다른 화제
+  assert.equal(run('응', [{ text: '진짜 죽고 싶어', ts: now - 60_000 }]).need, 'crisis');
 });

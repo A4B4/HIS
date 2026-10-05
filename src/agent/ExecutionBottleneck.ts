@@ -6,7 +6,7 @@ import { dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } f
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import type { MbtiType } from '../persona';
-import { sense, type Momentum } from './MomentumSensor';
+import { sense, withInertia, type Momentum } from './MomentumSensor';
 import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
 import { regulate, type Strategy } from './CognitiveRegulator';
 import { topicFlow } from './TopicTracker';
@@ -34,7 +34,10 @@ export async function runTurn(
   onFirst?: (sentence: string) => void, // 첫 문장이 완성되면 바로 (가드레일 통과 시)
 ): Promise<Turn> {
   // 1) 인지
-  const rules = sense(userText, now);
+  let i = history.length;
+  while (i > 0 && history[i - 1].sender === 'me') i--; // 지금 답할 메시지 묶음 앞까지
+  const earlier = history.slice(0, i).filter((m) => m.sender === 'me').reverse();
+  const rules = withInertia(sense(userText, now), userText, earlier, now.getTime()); // 짧은 맞장구는 직전 무거운 태세 유지
   // 규칙이 확실하면, 또는 이 기기에서 판단이 너무 느리면 LLM 판단을 건너뜀
   const momentum = aiSense && needsJudge(rules) && judgeAllowed(perf) ? mergeJudgement(rules, await judgeNeed(engine, history, lang, type)) : rules;
   // 2) 추론: 태세·지침 + 예산 안의 맥락
