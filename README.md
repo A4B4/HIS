@@ -1,6 +1,8 @@
 # HIS
 
-온디바이스 100% AI 공감형(F) 가상 남자친구 채팅 앱. 서버 없음, 모든 대화는 기기에만 저장.
+온디바이스 100% AI 공감형(F) 가상 남자친구 채팅 앱. 서버 없음, 모든 대화는 기기에만 저장(암호화).
+
+**한눈에 보기: [`docs/OVERVIEW.md`](docs/OVERVIEW.md)** — 기능·구조·지표·결정·남은 일 한 페이지
 
 - 타겟: 20~30대 여성 · 한국어 / English / 日本語
 - 스택: Expo SDK 57 · React Native 0.86 · TypeScript
@@ -26,6 +28,8 @@ npx tsc --noEmit        # 타입체크
 - `src/agent/` 3계층 에이전트: 지각(MomentumSensor) → 판단(CognitiveRegulator) → 실행(ExecutionBottleneck)
 - `src/persona.ts` 성격 프롬프트, 선톡
 - `src/engine.ts` 엔진 인터페이스·목업 / `src/llm.ts` llama.rn 온디바이스 엔진 / `src/model.ts` 모델 파일 관리
-- `audition/` 모델 오디션(시나리오 45개, 블라인드 채점)
+- `src/memory/` 장기 기억 · `src/mood.ts` 감정 흐름 · `src/relationship.ts` 기념일 · `src/style.ts`·`src/favorites.ts` 개인화
+- `src/guard.ts` 가드레일 · `src/kv.ts`·`src/seal.ts` 암호화 저장 · `src/backup*.ts` 백업 · `src/keepAlive.ts` 백그라운드 유지 · `src/diagnostics.ts` 진단
+- `audition/` 모델 오디션(판단 시나리오 40개 × 3언어, 기억 시나리오 8개)
 
 진행 상황·다음 할 일: [`WORKLOG.md`](WORKLOG.md)
