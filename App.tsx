@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { FlatList, Keyboard, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors } from './src/theme';
@@ -59,12 +59,19 @@ function Main({ onRestored }: { onRestored: () => void }) {
   const { msgs, typing, send, clear, toggleLike } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview });
   const listRef = useRef<FlatList<Msg>>(null);
 
+  // 키보드가 올라오면 마지막 대화가 보이게
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => listRef.current?.scrollToEnd({ animated: true }));
+    return () => sub.remove();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar style="dark" />
         <ChatHeader name={name} settingsLabel={t(lang, 'settings')} onSettings={() => setShowSettings(true)} />
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* Android도 padding: 엣지투엣지(SDK 기본)에선 시스템 adjustResize가 화면을 줄여주지 않아 키보드가 대화를 덮음 */}
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <FlatList
             ref={listRef}
             data={msgs}
