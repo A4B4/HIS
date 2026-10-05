@@ -113,3 +113,49 @@ flowchart LR
 - `agent/ContextBudget.ts`: 새로 계산될 토큰 = 직전 대화 + 판단 블록(앞부분은 KV 캐시). 예산 = 실측 프롬프트 속도 × 5초 − 직전 대화 − 필수 지침, 최저 60토큰. 우선순위: 최근 위기 흐름 0.5 > 기억(점수 순) 1~ > 그 외 흐름 2 > 말투 3
 - `guard.dropUngrounded`: rough day·스트레스·疲れ 등 단정 문장은 그녀의 최근 말·기억에 근거 없으면 삭제. `capSentences`: 4문장 초과 → 앞 3 + 마지막
 - 설정 > AI 모델 `ctx used/budget -뺀 수`
+
+## 구조 지도 (2026-10-05, `npm run graph`)
+코드 3,904줄(테스트 820줄 별도), 모듈 50개, **순환 의존 0**. 순수 모듈 30개(테스트 가능) · 네이티브 20개(화면·저장·추론).
+
+```mermaid
+flowchart TB
+  subgraph UI[화면 · 네이티브]
+    App --> useChat & useSettings
+    App --> Settings[SettingsScreen · ModelSection · BackupSection]
+    App --> Bubbles[Bubble · Typing · InputBar · ChatHeader]
+  end
+  subgraph ORCH[조율 · 네이티브]
+    useChat[hooks/useChat<br/>318줄 · 의존 19]
+  end
+  subgraph CORE[판단 코어 · 순수]
+    EB[agent/ExecutionBottleneck] --> MS[MomentumSensor] & NJ[NeedJudge] & CR[CognitiveRegulator] & CB[ContextBudget] & TT[TopicTracker]
+    MS --> SEN[Sensitive] & guardP[guard] & pacing & schedule
+    CR --> TT
+    ML[memory/logic · reflect · vectors] 
+    mood & relationship & style & favorites & messages & persona
+  end
+  subgraph IO[저장 · 추론 · 알림 · 네이티브]
+    llm[llm · llama.rn] --> model
+    kv[kv · AES-GCM] --> seal & b64
+    storage --> kv
+    mstore[memory/store] --> kv
+    proactive[proactive · 알림]
+    bg[memory/background · WorkManager]
+    diag[diagnostics · trace · backupIO]
+  end
+  useChat --> EB & ML & mood & relationship & style & favorites
+  useChat --> llm & storage & mstore & proactive & diag
+  EB --> llm
+  bg --> mstore & llm
+```
+
+| 지표 | 값 | 의미 |
+|---|---|---|
+| 가장 많이 쓰이는 모듈 | i18n 26 · logic 15 · persona 13 · theme 9 · kv 7 | 바꾸면 영향 큼 → 순수·안정 유지 |
+| 가장 많이 의존하는 모듈 | useChat 19 · App 16 · ExecutionBottleneck 10 | 조율 지점 |
+| 미사용 | chatimport(206줄) | 카톡·LINE 가져오기 — 화면 미연결 |
+
+**리팩토링 후보**
+1. `hooks/useChat` (318줄, effect·callback 16개): 복원·선톡(일정/기념일/고리/흐름)·답장·돌아보기·알림·♡·진단이 한 훅에 → `useProactive` / `useReflect` / `useTurn`으로 분리
+2. `llm.ts` (219줄): 엔진·생성 큐·속도 학습·임베딩·예열 → `llm/queue`, `llm/embed`, `llm/perf`
+3. `storage.ts`: 대화·♡·감정·관계·설정 저장이 한 파일 → 각 도메인 옆으로 (memory/store처럼)
