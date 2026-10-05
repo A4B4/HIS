@@ -30,7 +30,9 @@ export async function dropSession(keep?: string) {
   const old = names.filter((n) => /^(kv.*|prompt)\.session$/.test(n) && dir() + n !== keep);
   await Promise.all(old.map((n) => FileSystem.deleteAsync(dir() + n, { idempotent: true })));
 }
-// 기억 검색용 임베딩 모델 (선택, P4). 권장: multilingual-e5-small GGUF(Q8_0, 약 100MB대) — PC에서 받아 폰으로 복사 후 가져오기
+// 기억 검색용 임베딩 모델 (선택, P4). 권장: multilingual-e5-small GGUF(Q8_0, 126MB) — PC에서 받아 폰으로 복사 후 가져오기
+// 호환 파일: keisuke-miyako/multilingual-e5-small-gguf-q8_0 (cstr 판 등은 bert.token_type_count가 없어 최신 llama.cpp에서 로드 실패)
+// 주의: e5는 무관한 문장끼리도 코사인 ~0.9 (audition/RESULTS.md) → vectors.ts 임계값 재측정 전엔 켜지 말 것
 export const EMBED_MIN_BYTES = 10_000_000;
 export const embedPath = () => `${dir()}embed.gguf`;
 
