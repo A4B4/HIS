@@ -1,5 +1,6 @@
 // 일정 인지 선톡: 대화에서 인지한 일정을 저장하고, 끝날 즈음 로컬 알림을 예약한다.
-// 알림 문구는 잠금화면 노출을 고려해 내용 없이 "새 메시지"만. 실제 안부 톡은 앱을 열면 대화창에 연타로 도착.
+// 예약 안부 알림은 아직 답장이 생성되기 전이라 "새 메시지"만 (실제 안부 톡은 앱을 열면 대화창에 연타로 도착).
+// 앱을 안 보는 동안 생성된 답장은 notifyReply로 메신저처럼 미리보기(설정에서 끌 수 있음, 보안 잠금화면에선 내용 숨김).
 // 서버·네트워크 사용 없음 (기기 자체 알림 스케줄러).
 import { Platform } from 'react-native';
 import * as AsyncStorage from './kv';
@@ -47,7 +48,10 @@ async function notifications(): Promise<NotificationsModule | null> {
     handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
   });
   if (Platform.OS === 'android') {
-    await N.setNotificationChannelAsync('followup', { name: 'Messages', importance: N.AndroidImportance.HIGH });
+    // 잠금화면(보안 잠금)에선 내용 숨김 — 메신저 기본값과 같은 PRIVATE
+    const lockscreenVisibility = N.AndroidNotificationVisibility.PRIVATE;
+    await N.setNotificationChannelAsync('followup', { name: 'Messages', importance: N.AndroidImportance.HIGH, lockscreenVisibility });
+    await N.setNotificationChannelAsync('chat', { name: 'Chat', importance: N.AndroidImportance.HIGH, lockscreenVisibility });
   }
   notif = N;
   return N;
@@ -67,6 +71,38 @@ async function scheduleNotification(f: Followup, name: string, lang: Lang): Prom
 async function cancelNotification(id?: string) {
   const N = await notifications();
   if (N && id) await N.cancelScheduledNotificationAsync(id).catch(() => {});
+}
+
+// ---------- 답장 알림 (앱을 보고 있지 않을 때, 메신저처럼 미리보기) ----------
+const CHAT_NOTIF_ID = 'his-chat'; // 같은 id로 덮어써서 알림이 쌓이지 않게 (최신 답장만)
+let asked = false;
+
+// 첫 메시지를 보낼 때(앱 화면 안) 한 번 권한 요청 — 백그라운드에선 권한 창을 띄울 수 없음
+export async function ensureNotifPermission(): Promise<void> {
+  if (asked) return;
+  asked = true;
+  const N = await notifications();
+  if (N && !(await N.getPermissionsAsync()).granted) await N.requestPermissionsAsync().catch(() => {});
+}
+
+export function previewText(text: string, max = 120): string {
+  const one = text.replace(/\s*\n\s*/g, ' ').trim();
+  return one.length > max ? `${one.slice(0, max - 1)}…` : one;
+}
+
+export async function notifyReply(name: string, text: string, lang: Lang, preview: boolean): Promise<void> {
+  const N = await notifications();
+  if (!N || !(await N.getPermissionsAsync()).granted) return;
+  await N.scheduleNotificationAsync({
+    identifier: CHAT_NOTIF_ID,
+    content: { title: name, body: preview ? previewText(text) : t(lang, 'newMessage') },
+    trigger: { channelId: 'chat' },
+  });
+}
+
+export async function clearChatNotification(): Promise<void> {
+  const N = await notifications();
+  if (N) await N.dismissNotificationAsync(CHAT_NOTIF_ID).catch(() => {});
 }
 
 // ---------- 공개 API ----------

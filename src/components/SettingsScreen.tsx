@@ -93,6 +93,18 @@ export function SettingsScreen({ settings, lang, defaultName, onChange, onClearC
           </>
         )}
 
+        <Text style={styles.section}>{t(lang, 'notifPreview')}</Text>
+        <View style={styles.row}>
+          {[true, false].map((v) => {
+            const on = settings.notifPreview === v;
+            return (
+              <Pressable key={String(v)} onPress={() => set({ notifPreview: v })} style={[styles.pill, on && styles.cardOn]}>
+                <Text style={[styles.pillT, on && styles.onText]}>{t(lang, v ? 'previewOn' : 'previewOff')}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <Text style={styles.section}>{t(lang, 'privacy')}</Text>
         <View style={styles.notice}>
           <LockIcon size={14} />

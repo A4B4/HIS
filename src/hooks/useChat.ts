@@ -14,7 +14,7 @@ import { contextCandidates } from '../agent/ContextBudget';
 import { splitIntoBubbles, timeSlot, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
 import { firstTalk, setPersonalShots, type MbtiType } from '../persona';
-import { clearFollowups, dueFollowups, followupNote, followupTemplate, markDelivered, nextFollowAt, registerFromMessage } from '../proactive';
+import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
 import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship } from '../storage';
 import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
@@ -47,16 +47,17 @@ interface Opts {
   lang: Lang;
   type: MbtiType;
   name: string; // 알림 제목용
+  preview: boolean; // 알림에 답장 내용 미리보기
 }
 
-export function useChat({ ready, engine, lang, type, name }: Opts) {
+export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
   const msgsRef = useRef<Msg[]>([]);
-  const opts = useRef({ engine, lang, type, name });
+  const opts = useRef({ engine, lang, type, name, preview });
   useEffect(() => {
-    opts.current = { engine, lang, type, name };
-  }, [engine, lang, type, name]);
+    opts.current = { engine, lang, type, name, preview };
+  }, [engine, lang, type, name, preview]);
   const busy = useRef(false);
   const answered = useRef<string | undefined>(undefined); // 마지막으로 답한 사용자 메시지 id
   const restored = useRef(false); // 복원 전에는 저장하지 않음 (빈 목록이 기존 대화를 덮어쓰는 것 방지)
@@ -77,6 +78,11 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
       setTyping(false);
       push({ id: uid(), sender: 'bf', text: parts[i], ts: Date.now(), ...(userText ? {} : { proactive: true }) });
       await wait(plan.gaps[i]);
+    }
+    // 앱을 보고 있지 않으면 메신저처럼 알림 (같은 알림을 최신 답장으로 덮어씀)
+    if (AppState.currentState !== 'active' && parts.length) {
+      const { name: n, lang: l, preview: p } = opts.current;
+      notifyReply(n, parts.join(' '), l, p).catch(() => {});
     }
   }, [push]);
 
@@ -231,7 +237,10 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
   useEffect(() => {
     if (!ready) return;
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') deliverDue();
+      if (s === 'active') {
+        clearChatNotification(); // 앱을 열면 답장 알림 정리
+        deliverDue();
+      }
       else if (s === 'background') reflect();
     });
     return () => sub.remove();
@@ -268,6 +277,7 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
     respond();
     const { name: n, lang: l } = opts.current;
     registerFromMessage(t, n, l).catch(() => {}); // 일정이면 안부 예약
+    ensureNotifPermission().catch(() => {}); // 답장 알림 권한 (처음 한 번)
     loadRelationship().then((r) => {
       if (r.since == null) return saveRelationship({ ...r, since: Date.now() }); // 첫 대화 = 1일째
     });
