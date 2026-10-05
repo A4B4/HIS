@@ -23,6 +23,7 @@ export interface LlmStats {
   reflectMs?: number; // 기억 돌아보기 시간
   embedMs?: number; // 기억 검색 임베딩 1회 시간
   ctx?: string; // 이번 턴 맥락 예산 사용량 (used/budget, 뺀 후보 수)
+  judgeCount?: number; // LLM 판단 호출 누적 (진단용)
   lastNeed?: string; // 마지막 판단 (설정 화면 표시용)
   lastError?: string;
 }
@@ -179,6 +180,7 @@ export function createLlamaEngine(name: () => string): Engine {
         response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
       }));
       stats.judgeMs = Date.now() - t0;
+      stats.judgeCount = (stats.judgeCount ?? 0) + 1;
       learnPerf({ judgeMs: stats.judgeMs });
       stats.lastNeed = res.text;
       return res.text;

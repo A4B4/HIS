@@ -20,6 +20,7 @@ import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
 import { styleNote } from '../style';
+import { addTrace, clearTrace, patchLastTrace } from '../trace';
 import { clearMemory, loadMemory, loadVectors, markAsked, reflectPending } from '../memory/store';
 import { recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
@@ -159,6 +160,8 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
         const history = msgsRef.current;
         answered.current = lastUserId(history);
         const t0 = Date.now();
+        const judgesBefore = stats.judgeCount ?? 0;
+        const sentAt = history.filter((m) => m.sender === 'me').slice(-1)[0]?.ts ?? t0;
         // 판단 블록 뒤에 붙는 맥락: 관련 기억 + 그녀 말투 (위기 땐 runTurn이 제외)
         const moodLogs = await loadMood();
         const q = eng.embed ? await Promise.race([eng.embed(userText, 'query').catch(() => null), wait(3000).then(() => null)]) : null;
@@ -170,14 +173,23 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
           .then((r) => {
             saveMood(logTurn(moodLogs, r.momentum, t0)); // 감정 흐름 기록 (화면엔 표시 안 함)
             stats.ctx = `${r.plan.used}/${r.plan.budget}tok${r.plan.dropped ? ` -${r.plan.dropped}` : ''}`;
+            const judged = (stats.judgeCount ?? 0) > judgesBefore;
+            addTrace({
+              ts: t0, lang: l, need: r.momentum.need, source: r.momentum.source, stance: r.strategy.stance, directives: r.strategy.directives,
+              judged, judgeMs: judged ? stats.judgeMs : undefined, promptTokens: stats.promptTokens, promptMs: stats.promptMs,
+              tokPerSec: stats.tokPerSec, predicted: stats.predicted, ctx: stats.ctx, turnMs: Date.now() - t0,
+            });
             return r.text;
           })
           .catch(async (e) => {
             stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
+            addTrace({ ts: t0, lang: l, need: '', source: '', stance: '', directives: [], judged: false, turnMs: Date.now() - t0, error: stats.lastError });
             return finalizeReply(userText, await mockEngine.reply(history, l, ty), l);
           });
         await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
         await sendBursts(text, userText);
+        const first = msgsRef.current.find((m) => m.sender === 'bf' && m.ts > sentAt);
+        if (first) patchLastTrace({ firstBubbleMs: first.ts - sentAt });
       }
     } finally {
       busy.current = false;
@@ -279,6 +291,7 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
     setPersonalShots({});
     saveFavorites([]);
     saveMood([]);
+    clearTrace();
     saveRelationship({ since: null, celebrated: [] });
   };
 

@@ -5,6 +5,7 @@ import { colors } from '../theme';
 import { t, type Lang } from '../i18n';
 import { deleteEmbed, deleteModel, downloadModel, embedReady, importEmbedFromDevice, importModelFromDevice, MODEL, modelStatus, type ModelStatus } from '../model';
 import { stats, unloadEmbed, unloadLlm } from '../llm';
+import { exportDiagnostics } from '../diagnostics';
 
 export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: ModelStatus) => void }) {
   const [status, setStatus] = useState<ModelStatus>('missing');
@@ -96,6 +97,7 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
       )}
       {!!stats.lastError && <Text style={styles.error}>{`last error: ${stats.lastError}`}</Text>}
       {perf.length > 0 && <Text style={styles.perf}>{`${t(lang, 'perf')}: ${perf.join(' · ')}`}</Text>}
+      {!busy && <Btn label={t(lang, 'exportDiag')} onPress={() => run(exportDiagnostics)} />}
     </View>
   );
 }
