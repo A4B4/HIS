@@ -39,6 +39,7 @@
 - `src/trace.ts` 턴별 진단(판단·프롬프트·생성·ctx·turnMs·firstBubbleMs, 최근 100턴, 암호화 kv) · `src/diagnostics.ts` 설정 > AI 모델 > '진단 파일 내보내기' → JSON(기기·perf·stats·trace·기억 목록·최근 대화 150) 공유
 - `src/agent/TopicTracker.ts` 화제 흐름(invite "궁금해?" / waning 짧은 맞장구 2연속) → regulate가 dig(파고들기, 기본) 또는 waning 지침 추가
 - `src/agent/Sensitive.ts` 논란 주제 감지(정치·종교 의견 유도, 집단 비하, 불법, 성적, 의료·법률·투자 판단 요청; 그녀가 겪은 피해는 제외) → redirect(직전 화제 anchor로 복귀)/advice(전문가 권유) 지침
+- `src/keepAlive.ts` 답장 생성 중 짧은 포그라운드 서비스(react-native-background-actions, Android 14+ shortService, 170초 안전 정지, 앱 화면일 때만 시작) · `plugins/withShortService.js` 서비스 타입 선언
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -165,6 +166,8 @@
 - 2026-10-05: v8.1 화제 돌리기 화법 변경(사용자 요청): "그런 얘기보다 지금은 우리 둘 얘기에 더 집중하고 싶다"를 다정·살짝 애교로 → 직전 화제로 복귀. base 규칙도 동일 표현. 예시 문장은 "네 말로 바꿔서" 명시(복사 방지, 반복은 dropRepeats가 제거)
 
 - 2026-10-05: 사용자 제보 "입력 시 하단 대화 안 보임": 엣지투엣지(edgeToEdgeEnabled=true)라 adjustResize 무효 → KeyboardAvoidingView behavior Android도 'padding' + keyboardDidShow 시 scrollToEnd. 기기 확인 필요(키보드 위 빈 공간 과다 시 keyboardVerticalOffset 조정)
+
+- 2026-10-05: 사용자 확인 "비활성화 시 작업 안 됨"(예상했던 캐시 앱 프리저). 조치: respond 루프 동안 keepAlive(포그라운드 서비스, 알림 "메시지 준비 중") → 홈으로 나가도 생성·답장 알림 계속. prebuild 매니페스트 확인. 한계: 앱이 이미 백그라운드일 때 시작 불가(Android 12+), 앱 떠날 때의 기억 정리는 여전히 보장 안 됨(WorkManager 작업이 담당). GRAFT 요청 → 해당 도구 없음, `npm run graph`로 영향 범위 확인 후 작업(useChat·keepAlive·app.json만 변경). Play 콘솔에 FGS 타입(shortService) 사용 사유 신고 필요
 
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
