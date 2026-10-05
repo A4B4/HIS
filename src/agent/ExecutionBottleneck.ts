@@ -2,6 +2,7 @@
 // → 행동(온디바이스 생성 → 가드레일: 추측 차단·단문·위기 안내). 상태 갱신(감정 기록·기억 정리·속도 학습)은 호출부(useChat·llm)가 이어서.
 // 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
+import prompts from '../prompts.json';
 import { dropAdvice, dropRepeatProbe, dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
@@ -20,6 +21,8 @@ export interface Turn {
   streamed?: string; // 생성 중 먼저 보낸 첫 문장
 }
 
+
+const NOW_LABEL: Record<Lang, string> = { ko: '[지금]', en: '[Now]', ja: '[今]' };
 
 export async function runTurn(
   engine: Engine,
@@ -44,7 +47,9 @@ export async function runTurn(
   const strategy = regulate(momentum, lang, topicFlow(history, userText));
   const cands: Candidate[] = strategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
   const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
-  const mandatory = [strategy.note, callNameLine(lang, recentBf)].filter(Boolean).join('\n'); // 한동안 이름을 안 불렀으면 이번에 부르기
+  // 지금 시각 (진단 6차: 저녁 8시에 "혹시 아침 일찍 가려고?") + 한동안 이름을 안 불렀으면 이번에 부르기
+  const clock = `${NOW_LABEL[lang]} ${prompts.weekdays[lang][now.getDay()]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const mandatory = [strategy.note, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
   const plan = planContext(mandatory, cands, lang, perf, freshHistoryTokens(history, lang));
   // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
@@ -61,7 +66,9 @@ export async function runTurn(
     : undefined;
   const raw = await engine.reply(history, lang, type, plan.note || undefined, onText);
   const heavy = strategy.stance === 'comfort' || strategy.stance === 'reassurance';
-  const cleaned = dropRepeatProbe(dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf), recentBf);
+  // 그녀 말을 그대로 따라 하는 문장도 뺌 (진단 6차: "달리고있음 / 아무 생각이 나지않아" → 남친이 같은 두 줄을 그대로 보냄)
+  const recentHer = history.slice(-6).filter((m) => m.sender === 'me').map((m) => m.text);
+  const cleaned = dropRepeatProbe(dropRepeats(finalizeReply(userText, raw, lang, evidence), [...recentBf, ...recentHer]), recentBf);
   const text = heavy ? dropAdvice(cleaned, userText) : cleaned; // 힘든 얘기엔 묻지 않은 조언 빼기
   if (!text.trim() && !streamed) throw new Error('empty reply');
   if (looksGarbled(text, lang)) throw new Error('garbled reply'); // 깨진 출력은 보내지 않음 → 호출부가 다시 시도 // 실기기: 빈 말풍선 → 호출부가 다시 시도

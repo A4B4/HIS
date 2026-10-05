@@ -13,7 +13,7 @@ import { getPerf, stats, unloadLlm } from '../llm';
 import { contextCandidates } from '../agent/ContextBudget';
 import { softEnd, splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
-import { askName, extractCallName, firstTalk, setPersonalShots, type MbtiType } from '../persona';
+import { askName, extractCallName, failLine, firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
 import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
 import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
@@ -30,7 +30,7 @@ const IDLE_REFLECT_MS = 10 * 60_000; // 대화가 10분 멈추면 기억 돌아�
 const UNLOAD_AFTER_MS = 5 * 60_000; // 앱을 떠나고 5분 지나면 모델(4.6GB) 메모리 반환
 // 그녀가 입력 중이면(마지막 키 입력 2.5초 이내) 생성을 시작하지 않음 — 연달아 보낼 때 생성→폐기→재생성 반복 방지
 // 실측(진단 4차): 3개 연속 전송 → 재생성으로 첫 말풍선 54~191초
-const COMPOSE_HOLD_MS = 2500;
+const COMPOSE_HOLD_MS = 4000; // 2.5초 → 4초 (진단 6차: "입력중 버튼이 너무 빠르게 뜬다, 입력 중일 땐 기다려 줘")
 // 말이 이어지는 꼴로 끝났으면("~다가도", "참 이게", "근데,") 다음 말풍선을 조금 더 기다림 (실사용: 끊어 보내는 중간에 엉뚱한 답)
 const UNFINISHED = /(는데|은데|인데|던데|다가도?|지만|니까|면서|하고|이게|그게|근데|그래서|그러니까|[,，、…~]|\.{2,}|\band|\bbut|\bso|\bbecause|けど|から|って|し)$/i;
 const UNFINISHED_MS = 6000;
@@ -73,6 +73,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
   const restored = useRef(false); // 복원 전에는 저장하지 않음 (빈 목록이 기존 대화를 덮어쓰는 것 방지)
   const favs = useRef<Favorite[]>([]);
   const lastKey = useRef(0); // 입력창 마지막 키 입력 시각
+  const composing = () => Date.now() - lastKey.current < COMPOSE_HOLD_MS; // 그녀가 지금 입력 중
 
   const commit = useCallback((next: Msg[]) => {
     msgsRef.current = next;
@@ -85,8 +86,13 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     if (!parts.length) return;
     const plan = planPacing(userText, parts);
     for (let i = 0; i < parts.length; i++) {
+      while (composing()) await wait(300); // 그녀가 입력 중이면 말풍선도 기다림 — 말 끊지 않기 (사용자 요청: 답이 너무 빨리 들이닥침)
       setTyping(true);
       await wait(plan.typing[i]);
+      while (composing()) {
+        setTyping(false);
+        await wait(300);
+      }
       setTyping(false);
       push({ id: uid(), sender: 'bf', text: parts[i], ts: Date.now(), ...(userText ? {} : { proactive: true }) });
       await wait(plan.gaps[i]);
@@ -172,7 +178,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     let regen = 0; // 생성 중 새 메시지가 오면 버리고 다시 (최대 2번) — 사람처럼 다 읽고 한 번에 답
     try {
       while (lastUserId(msgsRef.current) && lastUserId(msgsRef.current) !== answered.current) {
-        while (Date.now() - lastKey.current < COMPOSE_HOLD_MS || stillTalking(msgsRef.current)) await wait(300); // 다 보낼 때까지 기다렸다가 한 번에
+        while (composing() || stillTalking(msgsRef.current)) await wait(300); // 다 보낼 때까지 기다렸다가 한 번에
         const { engine: eng, lang: l, type: ty } = opts.current;
         const userText = unansweredText(msgsRef.current, answered.current) || unansweredText(msgsRef.current.slice(-1));
         const pre = planPacing(userText, [], Math.random, sense(userText).intensity);
@@ -184,7 +190,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         const typingTimer = setTimeout(() => setTyping(true), Math.min(pre.think, 1500));
         let lead: string | undefined; // 먼저 보낸 첫 문장
         const onFirst = (s: string) => {
-          if (lastUserId(msgsRef.current) !== target) return; // 그 사이 그녀가 더 보냈으면 전부 읽고 다시
+          if (lastUserId(msgsRef.current) !== target || composing()) return; // 그 사이 그녀가 더 보냈거나 입력 중이면 먼저 보내지 않음
           clearTimeout(typingTimer);
           setTyping(false);
           lead = s;
@@ -224,7 +230,10 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
           .catch(async (e) => {
             stats.lastError = String(e?.message ?? e); // 설정 > AI 모델에 표시
             addTrace({ ts: t0, lang: l, need: '', source: '', stance: '', directives: [], judged: false, turnMs: Date.now() - t0, error: stats.lastError });
-            return finalizeReply(userText, await mockEngine.reply(history, l, ty), l);
+            if (eng === mockEngine) return finalizeReply(userText, await mockEngine.reply(history, l, ty), l);
+            // 모델이 두 번 실패: 같은 임시 문구를 반복하지 않고 솔직하게 한 번만 (진단 6차: "응응 듣고 있어" 5연속 → "왜 똑같은 반응..?")
+            const recent = history.slice(-8).map((m) => m.text);
+            return recent.some((t) => t.length > 3 && failLine[l].includes(t)) ? '' : failLine[l];
           });
         clearTimeout(typingTimer);
         if (!lead && lastUserId(msgsRef.current) !== target && regen < 2) {
@@ -376,8 +385,10 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     saveRelationship({ since: null, celebrated: [] });
   };
 
+  // 그녀가 입력 중이면 '입력 중…'을 숨김 (둘이 동시에 치는 것처럼 보이지 않게). 다음 말풍선 때 다시 표시됨
   const compose = () => {
     lastKey.current = Date.now();
+    setTyping(false);
   };
 
   return { msgs, typing, send, clear, toggleLike, compose };

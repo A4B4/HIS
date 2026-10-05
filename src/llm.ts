@@ -23,6 +23,7 @@ export interface LlmStats {
   warmMs?: number; // 예열(고정 프롬프트 계산) 시간
   reflectMs?: number; // 기억 돌아보기 시간 (생성만)
   reflectInfo?: string; // 돌아보기 프롬프트·생성 분해 + 앱 상태 (진단)
+  finish?: string; // 마지막 답장 종료 사유 (context_full·interrupted·truncated)
   embedMs?: number; // 기억 검색 임베딩 1회 시간
   ctx?: string; // 이번 턴 맥락 예산 사용량 (used/budget, 뺀 후보 수)
   judgeCount?: number; // LLM 판단 호출 누적 (진단용)
@@ -94,6 +95,9 @@ export function llmSupported() {
 export async function loadLlm(): Promise<LlamaContext> {
   if (ctx) return ctx;
   if (loading) return loading;
+  if (releasing) await releasing.catch(() => {}); // 4.6GB 두 벌 동시 적재 방지
+  if (ctx) return ctx;
+  if (loading) return loading;
   loading = (async () => {
     await loadPerf();
     await loadGpu();
@@ -125,11 +129,23 @@ export async function loadLlm(): Promise<LlamaContext> {
   }
 }
 
-export async function unloadLlm() {
-  if (!ctx) return;
+// 모델 내리기: 생성 중에 release하면 네이티브 상태가 깨져 이후 모든 생성이 0토큰 (진단 6차: 앱을 떠난 사이 기억 정리 중에
+// 5분 언로드 타이머가 해제 → 돌아와서 빈 답장만 반복). 백그라운드 작업은 멈추고, 진행 중인 작업이 끝난 뒤 해제. 새 로드는 해제 후에
+let current: Promise<unknown> | null = null; // 지금 생성 중인 작업
+let releasing: Promise<void> | null = null;
+export function unloadLlm(): Promise<void> {
   const c = ctx;
+  if (!c) return releasing ?? Promise.resolve();
   ctx = null;
-  await c.release();
+  if (bgActive) quiet(() => c.stopCompletion());
+  const r = (current ?? Promise.resolve())
+    .catch(() => {})
+    .then(() => c.release())
+    .finally(() => {
+      if (releasing === r) releasing = null;
+    });
+  releasing = r;
+  return r;
 }
 
 // ---------- 임베딩 (선택, 별도 소형 컨텍스트) ----------
@@ -173,10 +189,13 @@ function run<T>(fn: (c: LlamaContext) => Promise<T>, background = false): Promis
     if (background && fgWaiting > 0) throw new Error('preempted');
     const c = await loadLlm();
     bgActive = background;
+    const p = fn(c);
+    current = p;
     try {
-      return await fn(c);
+      return await p;
     } finally {
       bgActive = false;
+      current = null;
     }
   });
   chain = next.catch(() => {});
@@ -227,7 +246,13 @@ export function createLlamaEngine(name: () => string): Engine {
         predicted: t.predicted_n,
       });
       learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms });
+      // 종료 사유 (진단): 빈 답장이면 원인 구분 — 컨텍스트 가득·중단·잘림
+      stats.finish = [res.context_full && 'context_full', res.interrupted && 'interrupted', res.truncated && 'truncated'].filter(Boolean).join(',') || undefined;
       const out = cleanModelText(res.text);
+      if (!out && !killed && !res.interrupted) {
+        await resetKv(); // 아무것도 안 나옴 = 컨텍스트 상태 이상 → 새로 로드해 다시 (호출부가 재시도)
+        throw new Error(`empty output → reload${stats.finish ? ` (${stats.finish})` : ''}`);
+      }
       if (looksGarbled(out, lang) || offPersona(out)) {
         // 깨진 글자·비서 말투 = 계산 상태 이상(GPU 미지원 형식, 깨진 KV 캐시). 같은 KV로 다시 해도 같음 → 버리고 처음부터 (호출부가 재시도)
         if (gpuOn && looksGarbled(out, lang)) await setGpu(false); // GPU 출력이 깨지면 CPU로 (setGpu가 KV도 버림)

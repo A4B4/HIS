@@ -13,6 +13,10 @@ export interface Msg {
 
 const MAX_BUBBLE = 70; // 이보다 긴 문장만 쉼표에서 나눔 (문장 중간을 띄어쓰기로 자르지 않음 — 실사용 "너처럼 꾸준히 / 하는 거 보면")
 
+const DECOR_ONLY = /^[\p{Extended_Pictographic}‍️\sㅎㅋㅠㅜ~!.…]+$/u;
+// 문장 끝 물음표 (뒤에 이모지·ㅎㅎ가 붙어도) — "질문으로 끝났나" 판단용 (TopicTracker·guard)
+export const endsWithQuestion = (t: string) => /[?？][\s\p{Extended_Pictographic}‍️ㅎㅋ~]*$/u.test(t.trim());
+
 // 문장 경계(. ! ? … ~ 줄바꿈, CJK 구두점)로 자른 뒤 짧은 조각은 합침.
 export function splitIntoBubbles(text: string): string[] {
   const parts = text
@@ -23,7 +27,9 @@ export function splitIntoBubbles(text: string): string[] {
   const out: string[] = [];
   for (const p of parts) {
     const last = out[out.length - 1];
-    if (last && last.length + p.length + 1 <= 14) out[out.length - 1] = `${last} ${p}`;
+    // 이모지·ㅎㅎ만 있는 조각은 앞 말풍선 끝에 붙임 (진단 6차: 답을 다 보낸 뒤 "😊"만 따로 와서 거슬림)
+    if (last && DECOR_ONLY.test(p)) out[out.length - 1] = `${last} ${p}`;
+    else if (last && last.length + p.length + 1 <= 14) out[out.length - 1] = `${last} ${p}`;
     else if (p.length > MAX_BUBBLE) out.push(...hardWrap(p));
     else out.push(p);
   }

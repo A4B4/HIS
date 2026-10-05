@@ -247,3 +247,22 @@ test('carry: topic shift right after heavy talk checks in once; unasked advice d
   assert.equal(dropAdvice(r, '편한적없구'), '늘 불안한 상태로 지내는 거 정말 지치지.');
   assert.equal(dropAdvice(r, '뭐가 있을까?'), r);
 });
+
+test('diag 6: emoji-only bubble joins the previous one; question detection ignores trailing emoji', async () => {
+  const { splitIntoBubbles, endsWithQuestion } = await import('../logic');
+  const { topicFlow } = await import('../agent/TopicTracker');
+  const { dropRepeatProbe, dropRepeats } = await import('../guard');
+  assert.deepEqual(splitIntoBubbles('턱걸이!\n힘든 운동인데 멋지다 💪\n혹시 턱걸이 할 때 제일 중요하게 생각하는 거 있어?\n😊'), ['턱걸이!', '힘든 운동인데 멋지다 💪', '혹시 턱걸이 할 때 제일 중요하게 생각하는 거 있어? 😊']);
+  assert.equal(endsWithQuestion('혹시 제일 좋아하는 달리기 코스 같은 거 있어? 😊'), true);
+  assert.equal(endsWithQuestion('올림픽공원 좋지 ㅎㅎ'), false);
+  // 예전 대화처럼 이모지가 따로 저장돼 있어도 '직전에 물었음'으로 봄 → 이번엔 listen
+  const h: Msg[] = [
+    { id: '1', sender: 'bf', text: '혹시 제일 좋아하는 달리기 코스 같은 거 있어?', ts: 1 },
+    { id: '2', sender: 'bf', text: '😊', ts: 2 },
+    { id: '3', sender: 'me', text: '올림픽 내부 코스', ts: 3 },
+  ];
+  assert.equal(topicFlow(h, '올림픽 내부 코스').asked, true);
+  assert.equal(dropRepeatProbe('러너들 멋지다\n그 사람들 중에 제일 인상 깊었던 러너는 어떤 스타일이었어?\n✨', ['그 많은 사람들 중에 자기 눈에 특별히 신경 쓰이는 사람은 있어?', '혹시 어떤 순간에 제일 좋았어?']), '러너들 멋지다\n✨');
+  // 그녀 말 그대로 따라 하기 제거 (실제: "달리고있음 / 아무 생각이 나지않아")
+  assert.equal(dropRepeats('자기야, 지금 달리고 있는 중\n아무 생각이 나지 않아\n달릴 땐 머리가 비워지지 ㅎㅎ', ['달리고있음', '아무 생각이 나지않아']), '자기야, 지금 달리고 있는 중\n달릴 땐 머리가 비워지지 ㅎㅎ');
+});

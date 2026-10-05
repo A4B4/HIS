@@ -58,6 +58,13 @@ export function callNameLine(lang: Lang, recentBf: string[]): string {
   return (prompts.call_name as Record<Lang, string>)[lang].replace('{voc}', koCall(herName).voc).replace('{name}', herName);
 }
 
+// 모델이 연속 실패했을 때 한 번만 (임시 문구 반복 대신 솔직하게)
+export const failLine: Record<Lang, string> = {
+  ko: '미안 ㅠㅠ 방금 잠깐 멍해졌나 봐. 한 번만 다시 말해줄래?',
+  en: 'Sorry, I zoned out for a sec 🥺 Could you say that again?',
+  ja: 'ごめん、今ちょっとぼーっとしてた🥺 もう一回言ってくれる？',
+};
+
 // 이름 묻기 (이름 미설정 시 한 번). 마지막 말풍선이 질문 — 그녀의 다음 메시지에서 이름을 꺼냄
 export const askName: Record<Lang, string[]> = {
   ko: ['나 궁금한 거 있어', '너 뭐라고 불러주면 좋을까?'],

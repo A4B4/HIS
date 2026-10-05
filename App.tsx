@@ -61,10 +61,17 @@ function Main({ onRestored }: { onRestored: () => void }) {
     userName: settings.userName, askedName: settings.askedName, patch,
   });
   const listRef = useRef<FlatList<Msg>>(null);
+  // 맨 아래를 보고 있을 때만 새 말풍선에 따라 내려감 — 위로 올려 지난 대화를 볼 때 끌려 내려가지 않게
+  // (진단 6차: 말풍선·'입력 중…'이 바뀔 때마다 scrollToEnd → 스크롤이 잘 안 올라감)
+  const atBottom = useRef(true);
+  const toEnd = () => listRef.current?.scrollToEnd({ animated: true });
 
   // 키보드가 올라오면 마지막 대화가 보이게
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidShow', () => listRef.current?.scrollToEnd({ animated: true }));
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      atBottom.current = true;
+      toEnd();
+    });
     return () => sub.remove();
   }, []);
 
@@ -79,7 +86,11 @@ function Main({ onRestored }: { onRestored: () => void }) {
             ref={listRef}
             data={msgs}
             keyExtractor={(m) => m.id}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+            onContentSizeChange={() => atBottom.current && toEnd()}
+            onScroll={({ nativeEvent: e }) => {
+              atBottom.current = e.contentSize.height - e.contentOffset.y - e.layoutMeasurement.height < 120;
+            }}
+            scrollEventThrottle={100}
             contentContainerStyle={styles.list}
             renderItem={({ item, index }) => (
               <>
@@ -89,7 +100,14 @@ function Main({ onRestored }: { onRestored: () => void }) {
             )}
             ListFooterComponent={typing ? <Typing /> : null}
           />
-          <InputBar placeholder={t(lang, 'placeholder')} onSend={send} onTyping={compose} />
+          <InputBar
+            placeholder={t(lang, 'placeholder')}
+            onSend={(text) => {
+              atBottom.current = true; // 보내면 맨 아래로
+              send(text);
+            }}
+            onTyping={compose}
+          />
         </KeyboardAvoidingView>
         {showSettings && (
           <View style={StyleSheet.absoluteFill}>

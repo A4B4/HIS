@@ -94,12 +94,15 @@ export function dropAdvice(reply: string, userText: string): string {
 
 // 캐묻는 질문 반복 방지: 최근 남친 말풍선에 이미 "어떤 상황에서 / 언제 제일 …?"류가 있었으면 이번 답장 끝의 같은 질문은 뺀다
 // 실사용(진단 5차): "어떤 순간에 제일 강하게 들었어?" → "어떤 부분에서 제일 크게…?" → "어떤 상황에서 그런 생각이 제일 많이 들었어?"
-const PROBE = /(어떤|무슨)\s?(상황|순간|부분|때|점|계기)|언제\s?(제일|가장)|(제일|가장)\s?(많이|크게|강하게)|what (moment|part|situation)|when did .* most|どんな(時|とき|瞬間|ところ|状況)|一番/i;
-const isProbe = (s: string) => PROBE.test(s) && /[?？]\s*$/.test(s);
+// 진단 6차: "제일 좋아하는 ~ 있어?", "제일 인상 깊었던 ~?", "특별히 신경 쓰이는 ~?"처럼 최상급 질문이 매 턴 반복 → 최상급 전반
+const PROBE = /(어떤|무슨)\s?(상황|순간|부분|때|점|계기)|언제\s?(제일|가장)|제일|가장|특별히|what (moment|part|situation)|when did .* most|\bthe most\b|\bfavou?rite\b|in particular|どんな(時|とき|瞬間|ところ|状況)|一番|特に/i;
+const isProbe = (s: string) => PROBE.test(s) && /[?？][\s\p{Extended_Pictographic}‍️ㅎㅋ~]*$/u.test(s);
 export function dropRepeatProbe(reply: string, recentBf: string[]): string {
   const s = sentences(reply);
-  if (s.length < 2 || !isProbe(s[s.length - 1]) || !recentBf.slice(-6).flatMap(sentences).some(isProbe)) return reply;
-  return s.slice(0, -1).join('\n');
+  let k = s.length - 1;
+  while (k > 0 && !/[\p{L}\p{N}]/u.test(s[k])) k--; // 끝의 이모지만 있는 줄은 건너뛰고 마지막 문장
+  if (k < 1 || !isProbe(s[k]) || !recentBf.slice(-6).flatMap(sentences).some(isProbe)) return reply;
+  return [...s.slice(0, k), ...s.slice(k + 1)].join('\n');
 }
 
 // 같은 말 반복 방지: 최근 남친 말풍선과 똑같은 문장은 뺀다 (실사용: 같은 3줄 답장 3연속)
