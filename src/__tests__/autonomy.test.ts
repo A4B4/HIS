@@ -227,3 +227,23 @@ test('diag 5: question cadence, self-blame words, invented witness, name cadence
   setHerName('');
   assert.equal(callNameLine('ko', []), '');
 });
+
+test('carry: topic shift right after heavy talk checks in once; unasked advice dropped in heavy talk', async () => {
+  const { dropAdvice } = await import('../guard');
+  const { regulate } = await import('../agent/CognitiveRegulator');
+  const now = 1_000_000_000;
+  const heavy = [{ text: '오늘 회사에서 너무 짜증났어', ts: now - 60_000 }];
+  const shift = withInertia(sense('근데 날씨는 좋네'), '근데 날씨는 좋네', heavy, now);
+  assert.equal(shift.need, 'comfort');
+  assert.equal(shift.carry, '오늘 회사에서 너무 짜증났어');
+  const plan = regulate(shift, 'ko');
+  assert.ok(plan.directives.includes('carry') && !plan.directives.includes('listen'));
+  assert.match(plan.note, /"오늘 회사에서 너무 짜증났어"/);
+  assert.equal(withInertia(sense('근데 날씨는 좋네'), '근데 날씨는 좋네', [{ text: '응', ts: now - 30_000 }, ...heavy], now).carry, undefined); // 한 번만
+  assert.equal(withInertia(sense('응'), '응', heavy, now).carry, undefined); // 맞장구는 위로 이어가기(listen)
+  assert.equal(withInertia(sense('고마워 ㅎㅎ'), '고마워 ㅎㅎ', heavy, now).source, 'rules'); // 밝아짐 = 넘어감
+  // 조언: 묻지 않았으면 빼고, 물었으면 그대로 (실제 문장)
+  const r = '늘 불안한 상태로 지내는 거 정말 지치지.\n그럼 지금 당장, 딱 한 가지만이라도 기분 전환할 수 있는 거 없을까?';
+  assert.equal(dropAdvice(r, '편한적없구'), '늘 불안한 상태로 지내는 거 정말 지치지.');
+  assert.equal(dropAdvice(r, '뭐가 있을까?'), r);
+});

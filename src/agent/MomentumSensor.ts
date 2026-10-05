@@ -33,6 +33,7 @@ export interface Momentum {
   aboutHim: boolean; // 남친의 하루를 묻거나 챙기는 말
   source: 'rules' | 'llm' | 'inertia'; // inertia = 직전 무거운 욕구를 이어감 (진단 trace에 표시)
   sensitive: Sensitive | null; // 논란 주제 (화제 돌리기)
+  carry?: string; // 화제를 바꿨지만 바로 전에 힘들어했던 말 → 한 번만 챙기기 (withInertia)
 }
 
 // 규칙 의도·분위기 → 욕구 추정 (LLM이 없거나 실패할 때)
@@ -103,18 +104,25 @@ export function sense(userText: string, now: Date = new Date()): Momentum {
 const HEAVY: Need[] = ['crisis', 'comfort', 'reassurance'];
 const ACK = /^(응+|웅+|ㅇㅇ|그냥|그렇지 뭐|그래|그렇구나|yeah|yep|ok(ay)?|i guess|うん|そうだね|まあね)[.~…!ㅠㅜ ]*$/i;
 const ASKING = /\?|？|뭐|왜|어디|언제|누구|어떻게|what|why|where|when|who|how|何|なんで|どこ|いつ/i;
+// 밝아짐·고마움 = 그녀가 넘어감 (pacing의 'light'는 '짧은 말'이라 신호가 아님)
+const BRIGHT = /고마워|고맙|덕분|괜찮아졌|나아졌|좋아졌|풀렸|ㅎㅎ|ㅋㅋ|thank|feel better|lol|haha|ありがと|楽になった|笑/i;
 export const INERTIA_MS = 15 * 60_000;
+// 화제 전환: 무거운 얘기 바로 다음에 그녀가 다른 얘기("근데 날씨는 좋네")를 꺼내면 → 새 얘기를 받아 주며 아까 마음을 한 번만 챙김(carry)
+// 밝아진 말("고마워 ㅎㅎ")·질문·다른 의도가 있으면 그녀가 넘어간 것으로 보고 그대로
 export function withInertia(m: Momentum, text: string, earlier: { text: string; ts: number }[], now: number): Momentum {
   const t = text.trim();
   const ack = ACK.test(t);
   if (m.risk === 'crisis' || m.event || m.sensitive || m.aboutHim || (!ack && ASKING.test(t))) return m; // "그렇지 뭐"는 질문 아님
-  const plain = m.need === 'connect' && !m.intents.length && [...t].length <= 12 && (m.mood === 'neutral' || m.mood === 'heavy');
-  if (!plain && !ack) return m;
-  for (const e of earlier) {
+  if (!ack && (m.need !== 'connect' || m.intents.length || m.mood === 'excited' || BRIGHT.test(t))) return m;
+  for (const [i, e] of earlier.entries()) {
     // 최근 그녀 메시지부터: 무거웠으면 이어가고, 다른 실질적인 말이 나오면 멈춤 (짧은 맞장구는 건너뜀)
     if (now - e.ts > INERTIA_MS) break;
     const p = sense(e.text);
-    if (HEAVY.includes(p.need)) return { ...m, need: p.need, risk: p.risk, intents: m.intents.filter((i) => i !== 'subtext'), source: 'inertia' };
+    if (HEAVY.includes(p.need)) {
+      if (!ack && i > 0) return m; // 화제 전환 챙기기는 무거운 얘기 바로 다음 한 번만
+      const carry = ack ? {} : { carry: e.text.trim().slice(0, 40) };
+      return { ...m, need: p.need, risk: p.risk, intents: m.intents.filter((x) => x !== 'subtext'), source: 'inertia', ...carry };
+    }
     if (!ACK.test(e.text.trim()) && [...e.text.trim()].length > 12) break;
   }
   return m;

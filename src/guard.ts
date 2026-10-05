@@ -82,6 +82,16 @@ export function dropInvented(reply: string): string {
   return kept.length ? kept.join('\n') : reply;
 }
 
+// 힘든 얘기 중 묻지 않은 조언·해결책 차단 (F: 해결보다 감정). 그녀가 방법을 물었으면 그대로
+// 실사용(진단 5차): 주식 손실 자책에 "지금 당장 기분 전환할 수 있는 거 없을까?" → "이건 좀 어색하지않나"
+const ADVICE = /(하는|하면|해\s?보는)\s?(게|것도|건)\s?(좋|어때|도움)|도움이\s?(될|돼)|추천|기분\s?전환|머리\s?식히|방법(은|이|을)|you should|try to|it might help|how about (trying|doing)|した方がいい|してみたら|おすすめ|気分転換/i;
+const ASK_HELP = /어떻게\s?(해야|하지|할까)|뭐가\s?(좋을까|있을까)|추천|방법|조언|what should i|any (tips|advice)|how do i|どうしたら|アドバイス|おすすめ/i;
+export function dropAdvice(reply: string, userText: string): string {
+  if (ASK_HELP.test(userText)) return reply;
+  const kept = sentences(reply).filter((x) => !ADVICE.test(x));
+  return kept.length ? kept.join('\n') : reply;
+}
+
 // 캐묻는 질문 반복 방지: 최근 남친 말풍선에 이미 "어떤 상황에서 / 언제 제일 …?"류가 있었으면 이번 답장 끝의 같은 질문은 뺀다
 // 실사용(진단 5차): "어떤 순간에 제일 강하게 들었어?" → "어떤 부분에서 제일 크게…?" → "어떤 상황에서 그런 생각이 제일 많이 들었어?"
 const PROBE = /(어떤|무슨)\s?(상황|순간|부분|때|점|계기)|언제\s?(제일|가장)|(제일|가장)\s?(많이|크게|강하게)|what (moment|part|situation)|when did .* most|どんな(時|とき|瞬間|ところ|状況)|一番/i;
