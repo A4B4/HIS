@@ -89,8 +89,26 @@ test('runTurn: memory goes into note, never in crisis', async () => {
 test('keyMatch: partial subject in long keys (audition m07/m08)', async () => {
   const { keyMatch } = await import('../memory/logic');
   assert.equal(keyMatch('팀장', '오늘도 팀장이'), 3);
-  assert.equal(keyMatch('親友のゆき', 'ゆきからLINE来た'), 2);
-  assert.equal(keyMatch('転職面接', '面接の結果まだ来ない'), 2);
-  assert.equal(keyMatch('roommate Mina', 'Mina found a place'), 2);
+  assert.equal(keyMatch('親友のゆき', 'ゆきからLINE来た'), 2.5);
+  assert.equal(keyMatch('転職面接', '面接の結果まだ来ない'), 2.5);
+  assert.equal(keyMatch('roommate Mina', 'Mina found a place'), 2.5);
   assert.equal(keyMatch('코코', '오늘 날씨 좋다'), 0);
+});
+
+test('implied threads from person memories (audition mem2 m02/m05/m07); recall "親友 ゆき"', async () => {
+  const { addImpliedThreads } = await import('../memory/logic');
+  const ex = addImpliedThreads({
+    memories: [
+      { kind: 'person', key: '민지', text: '민지랑 크게 싸웠어', weight: 3 },
+      { kind: 'person', key: '親友 ゆき', text: '約束すっぽかされたの。', weight: 3 },
+      { kind: 'person', key: 'Mina', text: 'Mina, my roommate, is moving out next month', weight: 3 },
+      { kind: 'person', key: '수진', text: '수진이는 대학 동기', weight: 2 },
+    ],
+    resolved: [],
+  });
+  assert.deepEqual(ex.memories.filter((m) => m.kind === 'thread').map((m) => m.key), ['민지', '親友 ゆき', 'Mina']);
+  const s = mergeMemories(emptyStore(), ex, NOW - 2 * 86_400_000);
+  const got = recallMemories(s, 'ゆきからLINE来た', NOW);
+  assert.ok(got.some((m) => m.key === '親友 ゆき'));
+  assert.equal(new Set(got.map((m) => m.text)).size, got.length); // 같은 문장 중복 없음
 });

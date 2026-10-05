@@ -9,6 +9,8 @@ test('limitEmoji keeps first only', () => {
 });
 
 test('stripOpener removes bare interjection, keeps text if nothing left', () => {
+  assert.equal(stripOpener('え、そんなことあるんだ'), 'そんなことあるんだ');
+  assert.equal(stripOpener('ええと、それはね'), 'ええと、それはね');
   assert.equal(stripOpener('아이고... 정말 속상하겠다.'), '정말 속상하겠다.');
   assert.equal(stripOpener('어떡해 ㅠㅠ 많이 아파?'), '많이 아파?');
   assert.equal(stripOpener('Aww, that sounds rough.'), 'that sounds rough.');
