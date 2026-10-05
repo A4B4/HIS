@@ -54,7 +54,7 @@ const RULES: [Intent, RegExp][] = [
   ['reassure_check', /^(?!.*(괜찮아\?|괜찮니)).*(괜찮아|신경\s?쓰지\s?마|아무것도 아니야)|it'?s fine|don'?t worry about it|i'?m fine|大丈夫|気にしないで/i],
   ['complaint', /답장|연락 없|연락도 없|이제 와서|ㅇㅇ['"]?\s?하나|하루 종일 연락|replied|no texts|now you show up|just (said|replied) ['"]?ok|返信|連絡なかった|今さら/i],
   ['anniversary', /무슨 날|무슨 날인지|what day it is|何の日|なんの日/i],
-  ['jealousy', /남자\s?(동기|선배|후배|사람|친구)|남사친|오빠가|전\s?남친|a guy|guy friend|male (friend|coworker)|my ex\b|男の(同期|先輩|人)|男友達|元カレ/i],
+  ['jealousy', /남자\s?(동기|선배|후배|사람)|남사친|오빠가|전\s?남친|a guy|guy friend|male (friend|coworker)|my ex\b|男の(同期|先輩|人)|男友達|元カレ/i],
   ['good_news', /합격|붙었|대박|승진|칭찬받|passed|got the job|promoted|good news|合格|受かった|昇進|やった/i],
   ['appearance', /살\s?찐|살쪘|못생|거울|뚱뚱|fat|ugly|mirror|太った|可愛くない|鏡/i],
   ['ask_about_him', /너는 오늘|너도 고생|오늘 하루 어땠어|넌 어땠어|how was your day|you must be tired|what about you|あなたも(お疲れ|大変)|今日どうだった/i],

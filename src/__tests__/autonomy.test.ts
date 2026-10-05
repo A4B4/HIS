@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { contextCandidates, DEFAULT_PERF, estTokens, freshHistoryTokens, judgeAllowed, planContext, updatePerf } from '../agent/ContextBudget';
 import { capSentences, dropUngrounded, finalizeReply } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
+import { sense } from '../agent/MomentumSensor';
 import type { Engine } from '../engine';
 import type { Msg } from '../logic';
 import type { Memory } from '../memory/logic';
@@ -162,4 +163,22 @@ test('garbled output detection (real GPU+Q4_K_M output 2026-10-05)', async () =>
   assert.equal(looksGarbled('今日はほんとにお疲れさま。ゆっくり休んでね', 'ja'), false);
   assert.equal(looksGarbled("You did so well today. Let's rest, okay?", 'en'), false);
   assert.equal(looksGarbled('今日は 오늘 那麼 非常に 何', 'ko'), true); // 한국어 답장에 한자·가나 범벅
+});
+
+test('off-persona (assistant mode) detection — real broken-KV output 2026-10-05 diag 4', async () => {
+  const { offPersona, cleanModelText, firstSentence, sentenceOk } = await import('../guard');
+  assert.equal(offPersona('제가 이해한 바는, 사용자가 특정 주제나 상황에 대해 깊이 있는 대화나 분석을 원하고 있다는 것입니다.'), true);
+  assert.equal(offPersona('그냥 그래.\n[이어가기] 그녀가 방금 한 말의 구체적인 부분 하나를 집어 궁금해'), true); // 지침 누출
+  assert.equal(offPersona('As an AI, I understand the user wants comfort.'), true);
+  assert.equal(offPersona('알았어. 속도 늦추고, 자연스럽게.'), false);
+  assert.equal(offPersona('오늘 [BTS] 노래 들었어?'), false); // 줄 중간 괄호는 정상
+  assert.equal(offPersona('ゆっくり話そうね。今日はどうだった？'), false);
+  assert.equal(cleanModelText('**아, 정말 미안!** 천천히 얘기하자'), '아, 정말 미안! 천천히 얘기하자');
+  assert.equal(firstSentence('**아, 정말 미안! 그'), '아, 정말 미안!');
+  assert.equal(sentenceOk('사용자의 의도를 요약하면 다음과 같아.', '', []), false);
+});
+
+test('"남자친구" (him) is not another man → no jealousy', () => {
+  assert.ok(!sense('당신의 역할은 유저에게 공감할 수 있는 가상의 남자친구가 되는 것').intents.includes('jealousy'));
+  assert.ok(sense('오늘 남자 동기가 커피 사줬어').intents.includes('jealousy'));
 });

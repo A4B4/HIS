@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { colors, radius } from '../theme';
 import { SendIcon } from '../icons';
 
-export function InputBar({ placeholder, onSend }: { placeholder: string; onSend: (text: string) => void }) {
+export function InputBar({ placeholder, onSend, onTyping }: { placeholder: string; onSend: (text: string) => void; onTyping?: () => void }) {
   const [text, setText] = useState('');
   const submit = () => {
     if (!text.trim()) return;
@@ -15,7 +15,10 @@ export function InputBar({ placeholder, onSend }: { placeholder: string; onSend:
       <TextInput
         style={styles.input}
         value={text}
-        onChangeText={setText}
+        onChangeText={(v) => {
+          setText(v);
+          if (v) onTyping?.();
+        }}
         placeholder={placeholder}
         placeholderTextColor={colors.sub}
         onSubmitEditing={submit}

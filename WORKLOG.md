@@ -188,8 +188,12 @@
 
 - 2026-10-05: 사용자 요청: 클라우드 대신 로컬 `C:\HIS2`에서 작업 이어가기 → `CLAUDE.md` 추가(AGENTS.md 포함, 세션 시작 절차·사용자 규칙·작업 흐름·Windows 주의). 로컬 세션은 install_preview.bat·adb·오디션을 직접 실행 가능
 
+- 2026-10-05: **진단 4차(HIS-diag-1005-1502, v8.3+#56 빌드, 12턴) — 페르소나 붕괴**. 증상: 비서 말투("제가 이해한 바는, 사용자가…"), 존댓말·"당신", 마크다운 `**`, 지침 누출("[이어가기] 그녀가 방금 한 말의…"), 질문 연발. 실측: gpu:true·lib opencl이지만 프롬프트 31 tok/s·생성 6~13 tok/s = CPU 속도(→ #56 적용으로 n_gpu_layers 0, `c.gpu`는 "모델 장치 목록에 GPU 있음"일 뿐 — RNLlamaJSI.cpp:697), warm 101ms(= 세션 파일 그대로 로드). **원인(유력)**: `prompt.session` 경로가 하나뿐이고 GPU 전환 때 지우지 않음 → 3차 때 OpenCL+Q4_K_M으로 계산된 **깨진 KV(system+few-shot)**가 저장됨 → CPU로 바뀐 뒤에도 토큰이 같아 재사용 → 모델이 system 프롬프트를 못 보고 마지막 user 턴(판단 블록)만 보고 "분석"함. 부가: 연속 3메시지 → 재생성 반복으로 첫 말풍선 54~191초, "가상의 남자친구" 메타 발언에 jealousy 지침 오적용. GRAFT 사용 시작(로컬 세션, 사용자 요청: 모든 작업 GRAFT 기반)
+
+- 2026-10-05: **진단 4차 조치 v8.4** (GRAFT로 영향 범위 확인: sessionPath ← warmContext·importModelFromDevice·deleteModel, looksGarbled ← reply·onToken·runTurn·sentenceOk·buildMessages). ① KV 캐시 수명: 세션 파일 `prompt.session`→`kv.session`(옛 깨진 파일 자동 미사용) + `dropSession`(옛 이름까지 삭제)을 모델 교체·삭제·GPU 전환(`setGpu`→`resetKv` = 언로드+파일 삭제)에서 호출 ② 자가 복구: `guard.offPersona`(사용자/ユーザー/the user/as an AI/언어 모델/줄 첫머리 `[지침]` — 남친 말투엔 안 나올 표지만) → 스트리밍 중 감지 즉시 중단, 최종 답장이 깨짐·비서 모드면 KV 전부 버리고 throw → useChat 재시도가 처음부터 계산(GPU+깨진 글자면 기존대로 CPU 전환). 첫 문장 스트리밍도 차단 ③ `**` 마크다운 제거(cleanModelText·firstSentence) ④ 진단 정확도: `stats.gpu` = 실제 오프로드(gpuOn && c.gpu), gpuReason은 켰는데 못 쓸 때만, 진단 JSON에 model.file ⑤ 입력 중 대기: InputBar onTyping → 마지막 키 입력 2.5초 이내면 생성 시작 보류(보내면 0으로 리셋 → 평소 지연 0), 연속 전송 시 생성→폐기 반복 방지 ⑥ jealousy 규칙에서 `남자친구` 제외(그 자신). 규칙 정확도 84/120 유지, 테스트 78. 미적용(후보): 생성 중 새 메시지 오면 즉시 stopCompletion(지금은 끝까지 생성 후 폐기)
+
 ## TODO
-1. 실측: v8.3 빌드 진단(스트리밍·타이핑·발열 개선 효과) → CPU 스레드·n_ctx·KV 캐시 조정 → GPU(Q4_0 사용은 사용자 결정)
+1. 실측: **v8.4 빌드 설치 → 페르소나 회복 확인**(첫 실행 시 kv.session 새로 계산 = warm 10초대 정상) → 진단(스트리밍·타이핑·발열 개선 효과) → CPU 스레드·n_ctx·KV 캐시 조정 → GPU(Q4_0 사용은 사용자 결정)
 2. 출시 필수: AI 고지(+진지한 질문엔 AI 부정 금지) · AI 답장 신고 · 18+ · 전문 상담 아님 안내 · 방침/약관(Gemma 제한 포함) · 정식 서명 AAB · 저사양 제외 · 첫 실행 모델 다운로드 화면 + SHA-256 · FGS 사유 신고 · 비공개 테스트 12명·14일 · 앱 이름/상표
 3. 기능 후보: 대화 가져오기 UI(chatimport 파서 완성), 위젯, P4 임계값 실측
 4. 리팩토링: useChat 분리(선톡/기억 정리/답장), llm.ts 분리, storage 도메인별

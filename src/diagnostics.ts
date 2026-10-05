@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import prompts from './prompts.json';
 import { getPerf, stats } from './llm';
-import { MODEL, modelStatus, embedReady } from './model';
+import { MODEL, modelStatus, embedReady, modelFileName } from './model';
 import { loadTrace } from './trace';
 import { loadMsgs } from './storage';
 import { loadMemory } from './memory/store';
@@ -17,7 +17,7 @@ export async function exportDiagnostics(): Promise<void> {
     exportedAt: new Date().toISOString(),
     prompt: prompts.version,
     device: { os: Platform.OS, version: Platform.Version, constants: (Platform as unknown as { constants?: object }).constants },
-    model: { name: MODEL.name, status: await modelStatus(), embed: await embedReady() },
+    model: { name: MODEL.name, file: await modelFileName(), status: await modelStatus(), embed: await embedReady() },
     perf: getPerf(),
     stats,
     trace: await loadTrace(),

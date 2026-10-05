@@ -87,14 +87,14 @@ export function dropRepeats(reply: string, recentBf: string[]): string {
 // 생성 중 첫 문장이 완성되면 바로 말풍선으로 → 첫 말풍선 2~3초 단축. 문장 단위 가드레일을 통과할 때만.
 export function firstSentence(partial: string): string | null {
   if (partial.trimStart().startsWith('<')) return null; // 생각 채널 등 — 전체를 기다림
-  const t = stripOpener(limitEmoji(partial, 1));
+  const t = stripOpener(limitEmoji(partial.replace(/\*\*/g, ''), 1));
   const m = t.match(/^\s*([^\n]+?[.!?~…。！？]+)(?=\s|$)|^\s*([^\n]+)\n/);
   const s = (m?.[1] ?? m?.[2] ?? '').trim();
   return [...s].length >= 6 ? s : null;
 }
 
 export function sentenceOk(s: string, evidence: string, recentBf: string[], lang: Lang = 'ko'): boolean {
-  if (BUSY.test(s) || looksGarbled(s, lang)) return false;
+  if (BUSY.test(s) || looksGarbled(s, lang) || offPersona(s)) return false;
   if (ASSUMED.test(s) && !GROUNDS.test(evidence)) return false;
   const n = normSentence(s);
   return !recentBf.flatMap(sentences).some((x) => normSentence(x) === n);
@@ -125,8 +125,13 @@ export function cleanModelText(text: string): string {
     const end = t.lastIndexOf('<channel|>');
     t = end >= 0 ? t.slice(end + '<channel|>'.length) : '';
   }
-  return t.replace(/<\|?[a-z_]+\|?>/g, '').trim();
+  return t.replace(/<\|?[a-z_]+\|?>/g, '').replace(/\*\*/g, '').trim(); // 문자 대화에 마크다운 굵게 없음
 }
+
+// 비서 모드 감지: 페르소나를 잃고 프롬프트를 '분석'하는 출력. 남친 말투엔 나올 일 없는 표지만 (오탐 = 재계산 비용)
+// 실기기 진단 4차: 깨진 KV 캐시 → "제가 이해한 바는, 사용자가…", "[이어가기] 그녀가 방금 한 말의…"(지침 누출)
+const ASSISTANT = /사용자|ユーザー|\bthe user\b|\bas an AI\b|language model|언어 ?모델|^\s*\[[^\]\n]{1,12}\]/im;
+export const offPersona = (text: string) => ASSISTANT.test(text);
 
 // 깨진 출력 감지: GPU(OpenCL)에서 지원 안 되는 형식(Q4_K_M)을 돌렸을 때 태국어·벵골어·아랍어 등이 뒤섞인 글자 (실기기 2026-10-05)
 const OK_SCRIPT = /[\p{Script=Hangul}\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;

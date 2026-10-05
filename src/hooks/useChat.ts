@@ -28,6 +28,9 @@ import { recallMemories, threadNote, threadToAsk } from '../memory/logic';
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
 const IDLE_REFLECT_MS = 10 * 60_000; // 대화가 10분 멈추면 기억 돌아보기 (90초였을 때 쉴 때마다 1분 가까이 CPU 풀가동 → 발열·배터리)
 const UNLOAD_AFTER_MS = 5 * 60_000; // 앱을 떠나고 5분 지나면 모델(4.6GB) 메모리 반환
+// 그녀가 입력 중이면(마지막 키 입력 2.5초 이내) 생성을 시작하지 않음 — 연달아 보낼 때 생성→폐기→재생성 반복 방지
+// 실측(진단 4차): 3개 연속 전송 → 재생성으로 첫 말풍선 54~191초
+const COMPOSE_HOLD_MS = 2500;
 const uid = () => Math.random().toString(36).slice(2);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -59,6 +62,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
   const answered = useRef<string | undefined>(undefined); // 마지막으로 답한 사용자 메시지 id
   const restored = useRef(false); // 복원 전에는 저장하지 않음 (빈 목록이 기존 대화를 덮어쓰는 것 방지)
   const favs = useRef<Favorite[]>([]);
+  const lastKey = useRef(0); // 입력창 마지막 키 입력 시각
 
   const commit = useCallback((next: Msg[]) => {
     msgsRef.current = next;
@@ -158,6 +162,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
     let regen = 0; // 생성 중 새 메시지가 오면 버리고 다시 (최대 2번) — 사람처럼 다 읽고 한 번에 답
     try {
       while (lastUserId(msgsRef.current) && lastUserId(msgsRef.current) !== answered.current) {
+        while (Date.now() - lastKey.current < COMPOSE_HOLD_MS) await wait(300); // 다 보낼 때까지 기다렸다가 한 번에
         const { engine: eng, lang: l, type: ty } = opts.current;
         const userText = unansweredText(msgsRef.current, answered.current) || unansweredText(msgsRef.current.slice(-1));
         const pre = planPacing(userText, [], Math.random, sense(userText).intensity);
@@ -314,6 +319,7 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
     const t = text.trim();
     if (!t) return;
     push({ id: uid(), sender: 'me', text: t, ts: Date.now() });
+    lastKey.current = 0; // 보냈으면 이 메시지 입력은 끝 — 다시 입력을 시작할 때만 기다림
     respond();
     const { name: n, lang: l } = opts.current;
     registerFromMessage(t, n, l).catch(() => {}); // 일정이면 안부 예약
@@ -345,5 +351,9 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
     saveRelationship({ since: null, celebrated: [] });
   };
 
-  return { msgs, typing, send, clear, toggleLike };
+  const compose = () => {
+    lastKey.current = Date.now();
+  };
+
+  return { msgs, typing, send, clear, toggleLike, compose };
 }

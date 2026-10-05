@@ -5,8 +5,8 @@ import { Platform } from 'react-native';
 import type { Engine } from './engine';
 import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
-import { cleanModelText, looksGarbled } from './guard';
-import { embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath } from './model';
+import { cleanModelText, looksGarbled, offPersona } from './guard';
+import { dropSession, embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath } from './model';
 import type { MbtiType } from './persona';
 import { DEFAULT_PERF, updatePerf, type Perf } from './agent/ContextBudget';
 
@@ -62,8 +62,14 @@ async function loadGpu() {
 export async function setGpu(on: boolean) {
   gpuOn = on && gpuFriendly(await modelFileName());
   await quiet(async () => (await import('./kv')).setItem(GPU_KEY, on ? '1' : '0'));
-  await unloadLlm(); // 다음 답장 때 새 설정으로 다시 로드
+  await resetKv(); // 다음 답장 때 새 설정으로 다시 로드 (다른 백엔드에서 계산한 KV는 쓰지 않음)
   perf = { ...DEFAULT_PERF }; // 속도가 달라지므로 다시 학습
+}
+
+// 메모리·파일의 KV 캐시를 모두 버림 → 다음 생성은 프롬프트를 처음부터 계산
+async function resetKv() {
+  await unloadLlm();
+  await quiet(dropSession);
 }
 
 function learnPerf(s: Parameters<typeof updatePerf>[1]) {
@@ -102,8 +108,9 @@ export async function loadLlm(): Promise<LlamaContext> {
       ...(gpuOn ? { kv_unified: true, flash_attn_type: 'off' } : {}),
     });
     stats.loadMs = Date.now() - t0;
-    stats.gpu = c.gpu;
-    stats.gpuReason = c.gpu ? undefined : c.reasonNoGPU || undefined; // GPU 미사용 이유 (진단)
+    // c.gpu는 'GPU 장치가 목록에 있음'일 뿐 (OpenCL 변형이면 n_gpu_layers 0이어도 true — 진단 4차) → 실제 오프로드 여부로 기록
+    stats.gpu = gpuOn && c.gpu;
+    stats.gpuReason = gpuOn && !c.gpu ? c.reasonNoGPU || undefined : undefined; // GPU 켰는데 못 쓴 이유 (진단)
     stats.sys = String(c.systemInfo ?? '').slice(0, 240); // CPU 기능·스레드 (진단)
     stats.lib = String((c as unknown as { androidLib?: string }).androidLib ?? ''); // 로드된 네이티브 변형 (OpenCL 포함 여부)
     ctx = c;
@@ -191,7 +198,7 @@ export function createLlamaEngine(name: () => string): Engine {
       // 토큰마다: 첫 문장 스트리밍 + 깨진 출력이면 즉시 중단 (끝까지 생성하면 발열·지연 — 실기기 199토큰 쓰레기 출력)
       const onToken = (d: { token: string; accumulated_text?: string }) => {
         const soFar = d.accumulated_text ?? (acc += d.token);
-        if (!killed && soFar.length > 40 && looksGarbled(soFar, lang)) {
+        if (!killed && ((soFar.length > 40 && looksGarbled(soFar, lang)) || offPersona(soFar))) {
           killed = true;
           const c = ctx;
           if (c) quiet(() => c.stopCompletion());
@@ -215,9 +222,11 @@ export function createLlamaEngine(name: () => string): Engine {
       });
       learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms });
       const out = cleanModelText(res.text);
-      if (gpuOn && looksGarbled(out, lang)) {
-        await setGpu(false); // GPU 출력이 깨지면 자동으로 CPU로 (다음 시도는 CPU에서)
-        throw new Error('GPU output garbled → switched to CPU');
+      if (looksGarbled(out, lang) || offPersona(out)) {
+        // 깨진 글자·비서 말투 = 계산 상태 이상(GPU 미지원 형식, 깨진 KV 캐시). 같은 KV로 다시 해도 같음 → 버리고 처음부터 (호출부가 재시도)
+        if (gpuOn && looksGarbled(out, lang)) await setGpu(false); // GPU 출력이 깨지면 CPU로 (setGpu가 KV도 버림)
+        else await resetKv();
+        throw new Error('broken output → KV reset');
       }
       return out;
     },

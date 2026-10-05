@@ -56,7 +56,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
     registerReflectTask();
   }, [loaded, engine, lang, settings.type]);
 
-  const { msgs, typing, send, clear, toggleLike } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview });
+  const { msgs, typing, send, clear, toggleLike, compose } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview });
   const listRef = useRef<FlatList<Msg>>(null);
 
   // 키보드가 올라오면 마지막 대화가 보이게
@@ -86,7 +86,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
             )}
             ListFooterComponent={typing ? <Typing /> : null}
           />
-          <InputBar placeholder={t(lang, 'placeholder')} onSend={send} />
+          <InputBar placeholder={t(lang, 'placeholder')} onSend={send} onTyping={compose} />
         </KeyboardAvoidingView>
         {showSettings && (
           <View style={StyleSheet.absoluteFill}>
