@@ -45,10 +45,23 @@ const cues: [keyof (typeof canned)['ko'], RegExp][] = [
   ['happy', /합격|붙었|좋아|신나|대박|기뻐|happy|passed|excited|great|嬉し|やった|合格/i],
 ];
 
+// 남친에게 묻는 말 ("넌 먹었어?") — 임시 답장도 자기 얘기로 받기
+const aboutHim = /(넌|너는|너도)\s?.*\?|\byou\b.*\?|君は.*？|あなたは.*？/i;
+const aboutHimReply: Record<Lang, string[]> = {
+  ko: ['나도 잘 챙겼어 ㅎㅎ 너는 어땠어?', '나? 나는 너 생각하고 있었지 ㅎㅎ 너는?'],
+  en: ["I'm good, thanks for asking! How about you?", 'Me? I was just thinking about you. You?'],
+  ja: ['俺もちゃんとしてるよ笑 君は？', '俺？君のこと考えてた笑 君は？'],
+};
+let lastMock = '';
+
+// 임시 응답 (웹 프리뷰·모델 없음·LLM 실패). 같은 답을 연속으로 반복하지 않음
 export const mockEngine: Engine = {
   async reply(history, lang) {
     const last = [...history].reverse().find((m) => m.sender === 'me')?.text ?? '';
     const key = cues.find(([, re]) => re.test(last))?.[0] ?? 'default';
-    return canned[lang][key].join(' ');
+    const options = aboutHim.test(last) ? aboutHimReply[lang] : [canned[lang][key].join(' '), ...canned[lang][key].slice().reverse().slice(0, 1)];
+    const pick = options.find((o) => o !== lastMock) ?? options[0];
+    lastMock = pick;
+    return pick;
   },
 };

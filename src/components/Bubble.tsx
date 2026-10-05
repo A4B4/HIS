@@ -1,8 +1,17 @@
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../theme';
-import { keepAll, type Msg } from '../logic';
+import type { Msg } from '../logic';
 import { fmtTime, t, type Lang } from '../i18n';
 import { AvatarIcon, HeartIcon } from '../icons';
+
+// 한글 단어 중간 줄바꿈 방지.
+// web: CSS word-break: keep-all 사용(Bubble 스타일). iOS: lineBreakStrategyIOS="hangul-word".
+// Android: keep-all 미지원 → 단어 내부 글자 사이에 WORD JOINER(U+2060) 삽입.
+const WJ = '⁠';
+function keepAll(text: string): string {
+  if (Platform.OS !== 'android') return text;
+  return text.replace(/[가-힣ㄱ-ㆎ]{2,}/g, (w) => w.split('').join(WJ));
+}
 
 interface Props {
   msg: Msg;

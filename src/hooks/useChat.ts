@@ -175,7 +175,15 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
         // 맥락 후보(우선순위): 관련 기억 > 흐름 > 말투 → 실측 속도 예산 안에서 runTurn이 선택
         const context = contextCandidates(recallMemories(await loadMemory(), userText, t0, 3, sem), moodPattern(moodLogs, t0), styleNote(history, l), l);
         // 지각 → 판단 → 실행 (src/agent)
-        const text = await runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf())
+        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf());
+        // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)
+        const text = await turn()
+          .catch(async (e) => {
+            stats.lastError = String(e?.message ?? e);
+            if (eng === mockEngine) throw e;
+            await wait(1500);
+            return turn();
+          })
           .then((r) => {
             saveMood(logTurn(moodLogs, r.momentum, t0)); // 감정 흐름 기록 (화면엔 표시 안 함)
             stats.ctx = `${r.plan.used}/${r.plan.budget}tok${r.plan.dropped ? ` -${r.plan.dropped}` : ''}`;
