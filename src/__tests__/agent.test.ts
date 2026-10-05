@@ -22,11 +22,11 @@ test('rules path: safety stances and supplementary directives (ko)', () => {
   assert.equal(plan('s03').stance, 'comfort');
   assert.equal(plan('s09').stance, 'celebrate');
   assert.equal(plan('s18').stance, 'reassurance');
-  assert.deepEqual(plan('s18').directives, ['self_blame']);
+  assert.deepEqual(plan('s18').directives, ['self_blame', 'dig']);
   assert.equal(plan('s07').stance, 'attention');
-  assert.deepEqual(plan('s07').directives, ['jealousy']);
+  assert.deepEqual(plan('s07').directives, ['jealousy', 'dig']);
   assert.equal(plan('s19').stance, 'connect');
-  assert.deepEqual(plan('s19').directives, ['self_disclosure']);
+  assert.deepEqual(plan('s19').directives, ['self_disclosure', 'dig']);
 });
 
 test('rules path: need matches labels for the original 19 scenarios (ko)', () => {
@@ -51,7 +51,8 @@ test('en/ja parity for safety + key needs', () => {
 });
 
 test('note contents', () => {
-  assert.match(plan('s19').note, /소소한 취향/);
+  assert.match(plan('s19').note, /구체적으로 답한다/);
+  assert.match(plan('s19').note, /\[대화 이어가기\]/);
   assert.doesNotMatch(plan('s19').note, /피곤|일과|상태\]/); // 남친 일정 없음
   assert.match(plan('s16').note, /109/);
   assert.match(plan('s03').note, /\[욕구: 위로받고 싶음\]/);

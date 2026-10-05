@@ -1,5 +1,4 @@
 // 말풍선 분할·연타 로직. 순수 함수 → 테스트 용이.
-import { Platform } from 'react-native';
 
 export type Sender = 'me' | 'bf';
 export interface Msg {
@@ -12,7 +11,7 @@ export interface Msg {
   proactive?: boolean; // 남친이 먼저 보낸 말(선톡·안부) — ♡ 예시에서 제외
 }
 
-const MAX_BUBBLE = 40; // 한 말풍선 최대 글자 수(대략)
+const MAX_BUBBLE = 70; // 이보다 긴 문장만 쉼표에서 나눔 (문장 중간을 띄어쓰기로 자르지 않음 — 실사용 "너처럼 꾸준히 / 하는 거 보면")
 
 // 문장 경계(. ! ? … ~ 줄바꿈, CJK 구두점)로 자른 뒤 짧은 조각은 합침.
 export function splitIntoBubbles(text: string): string[] {
@@ -32,7 +31,7 @@ export function splitIntoBubbles(text: string): string[] {
 }
 
 function hardWrap(s: string): string[] {
-  const words = s.split(/(\s+|,\s*|、)/u);
+  const words = s.split(/(,\s*|、)/u); // 쉼표에서만 (쉼표 없으면 한 말풍선)
   const out: string[] = [];
   let cur = '';
   for (const w of words) {
@@ -66,15 +65,6 @@ export function needsDateDivider(list: Msg[], i: number): boolean {
 
 const minuteKey = (t: number) => Math.floor(t / 60000);
 const dayKey = (t: number) => new Date(t).toDateString();
-
-// 한글 단어 중간 줄바꿈 방지.
-// web: CSS word-break: keep-all 사용(Bubble 스타일). iOS: lineBreakStrategyIOS="hangul-word".
-// Android: keep-all 미지원 → 단어 내부 글자 사이에 WORD JOINER(U+2060) 삽입.
-const WJ = '⁠';
-export function keepAll(text: string): string {
-  if (Platform.OS !== 'android') return text;
-  return text.replace(/[가-힣ㄱ-ㆎ]{2,}/g, (w) => w.split('').join(WJ));
-}
 
 // 시간 인지 선톡: 현재 시각 → 상황 키.
 export type TimeSlot = 'morning' | 'lunch' | 'evening' | 'night' | 'lateNight';

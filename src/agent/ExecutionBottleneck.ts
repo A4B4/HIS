@@ -2,13 +2,14 @@
 // → 행동(온디바이스 생성 → 가드레일: 추측 차단·단문·위기 안내). 상태 갱신(감정 기록·기억 정리·속도 학습)은 호출부(useChat·llm)가 이어서.
 // 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
-import { finalizeReply } from '../guard';
+import { dropRepeats, finalizeReply } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import type { MbtiType } from '../persona';
 import { sense, type Momentum } from './MomentumSensor';
 import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
 import { regulate, type Strategy } from './CognitiveRegulator';
+import { topicFlow } from './TopicTracker';
 import { DEFAULT_PERF, freshHistoryTokens, judgeAllowed, planContext, type Candidate, type ContextPlan, type Perf } from './ContextBudget';
 
 export interface Turn {
@@ -35,11 +36,12 @@ export async function runTurn(
   // 규칙이 확실하면, 또는 이 기기에서 판단이 너무 느리면 LLM 판단을 건너뜀
   const momentum = aiSense && needsJudge(rules) && judgeAllowed(perf) ? mergeJudgement(rules, await judgeNeed(engine, history, lang, type)) : rules;
   // 2) 추론: 태세·지침 + 예산 안의 맥락
-  const strategy = regulate(momentum, lang);
+  const strategy = regulate(momentum, lang, topicFlow(history, userText));
   const cands: Candidate[] = strategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
   const plan = planContext(strategy.note, cands, lang, perf, freshHistoryTokens(history, lang));
   // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
   const raw = await engine.reply(history, lang, type, plan.note || undefined);
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
-  return { text: finalizeReply(userText, raw, lang, evidence), momentum, strategy, plan };
+  const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
+  return { text: dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf), momentum, strategy, plan };
 }

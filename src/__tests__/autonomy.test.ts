@@ -62,3 +62,29 @@ test('runTurn: budget + guardrail applied end to end', async () => {
   assert.match(notes[0]!, /loves salmon nigiri/);
   assert.equal(t.plan.dropped, 0);
 });
+
+test('topic flow (real test chat 2026-10-05): invite → dig, two short acks → waning', async () => {
+  const { topicFlow } = await import('../agent/TopicTracker');
+  const { regulate } = await import('../agent/CognitiveRegulator');
+  const { sense } = await import('../agent/MomentumSensor');
+  const h = (texts: [string, string][]): Msg[] => texts.map(([s, text], i) => ({ id: String(i), sender: s as Msg['sender'], text, ts: i }));
+  const invite = '컨디션 양호하비, 내가 무슨 운동했는지 궁금하니?';
+  const f = topicFlow(h([['me', '오늘 운동하고 왔어'], ['bf', '멋있다'], ['me', invite]]), invite);
+  assert.deepEqual(f, { invite: true, waning: false });
+  assert.ok(regulate(sense(invite), 'ko', f).directives.includes('dig'));
+  const w = topicFlow(h([['me', '응'], ['bf', '그랬구나'], ['me', 'ㅇㅇ']]), 'ㅇㅇ');
+  assert.equal(w.waning, true);
+  const r = regulate(sense('ㅇㅇ'), 'ko', w);
+  assert.ok(r.directives.includes('waning') && !r.directives.includes('dig'));
+  assert.deepEqual(regulate(sense('요즘 그냥 사라지고 싶어'), 'ko', f).directives, []); // 위기엔 지침 없음
+});
+
+test('repeat guard + bubbles split only at sentence/comma', async () => {
+  const { dropRepeats } = await import('../guard');
+  assert.equal(dropRepeats('응응 듣고 있어!\n오늘 뭐 했어?', ['응응 듣고 있어!', '더 얘기해줘.']), '오늘 뭐 했어?');
+  assert.equal(dropRepeats('더 얘기해줘.', ['더 얘기해줘.']), '더 얘기해줘.'); // 전부 겹치면 원문
+  const { splitIntoBubbles } = await import('../logic');
+  assert.deepEqual(splitIntoBubbles('나도 가끔 너무 무리하는 건 아닌가 싶을 때가 있는데 너처럼 꾸준히 하는 거 보면 나도 자극받는다.'), [
+    '나도 가끔 너무 무리하는 건 아닌가 싶을 때가 있는데 너처럼 꾸준히 하는 거 보면 나도 자극받는다.',
+  ]);
+});

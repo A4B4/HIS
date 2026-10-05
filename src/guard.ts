@@ -68,6 +68,14 @@ export function capSentences(text: string, max = 4): string {
   return s.length <= max ? text : [...s.slice(0, max - 1), s[s.length - 1]].join('\n');
 }
 
+// 같은 말 반복 방지: 최근 남친 말풍선과 똑같은 문장은 뺀다 (실사용: 같은 3줄 답장 3연속)
+const normSentence = (t: string) => t.replace(/[\s.!?~…。！？、,ㅎㅋ]+/g, '').toLowerCase();
+export function dropRepeats(reply: string, recentBf: string[]): string {
+  const seen = new Set(recentBf.flatMap(sentences).map(normSentence).filter((x) => x.length >= 4));
+  const kept = sentences(reply).filter((x) => !seen.has(normSentence(x)));
+  return kept.length ? kept.join('\n') : reply;
+}
+
 // 엔진 답장 → 앱에 표시할 최종 답장. evidence = 그녀가 실제로 한 말·기억 (추측 검사 근거)
 export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
   const crisis = detectCrisis(userText);

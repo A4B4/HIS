@@ -4,6 +4,7 @@
 import type { Lang } from '../i18n';
 import prompts from '../prompts.json';
 import type { Intent, Momentum } from './MomentumSensor';
+import type { TopicFlow } from './TopicTracker';
 
 type DirectiveKey = keyof typeof prompts.directives;
 export type Stance = keyof typeof prompts.stances;
@@ -20,7 +21,8 @@ const MAX_DIRECTIVES = 3; // 소형 모델이 헷갈리지 않게 상한
 const HEAVY_NEEDS: Stance[] = ['crisis', 'space', 'comfort', 'reassurance'];
 
 // 욕구 → 욕구 지침 1개 + (규칙이 잡은) 상황 지침 보조. 남친 일정(바쁨·근무)은 없음 → 언제든 바로 공감
-export function regulate(m: Momentum, lang: Lang): Strategy {
+// flow: 화제 흐름 → 파고들기(dig, 기본) 또는 마무리 신호(waning)
+export function regulate(m: Momentum, lang: Lang, flow: TopicFlow = { invite: false, waning: false }): Strategy {
   const stance: Stance = m.risk === 'crisis' ? 'crisis' : m.need;
   if (stance === 'crisis' || stance === 'space') {
     // 위기·거리두기: 욕구 지침만. 다른 지침·자기 얘기 모두 끔 (위기 상담 번호는 guard가 덧붙임)
@@ -30,6 +32,7 @@ export function regulate(m: Momentum, lang: Lang): Strategy {
   // 자기 얘기: 그녀가 남친을 챙겼거나 일상 교감일 때만. 힘든 대화에서는 금지 (대화의 중심은 그녀)
   const selfDisclosure = !HEAVY_NEEDS.includes(stance) && (m.aboutHim || stance === 'connect');
   if (selfDisclosure) directives.push('self_disclosure');
+  directives.push(flow.waning && !flow.invite ? 'waning' : 'dig');
   return { stance, directives, selfDisclosure, note: block(stance, directives, lang) };
 }
 

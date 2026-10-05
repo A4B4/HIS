@@ -37,6 +37,7 @@
 - `src/memory/vectors.ts` P4 의미 검색(선택): int8 임베딩, 코사인 0.8→0.9 구간 0~3점 가산. 임베딩 모델 `models/embed.gguf`(설정에서 가져오기, 권장 multilingual-e5-small GGUF), llm.ts 별도 embedding 컨텍스트(n_ctx 512), 벡터 `fbf.memvec.v1`
 - `src/agent/ContextBudget.ts` 자기 제어형 맥락 예산(실측 속도 EMA → 기억·흐름·말투 선택, 느린 기기 LLM 판단 생략) · guard `dropUngrounded`/`capSentences` 인지 가드레일
 - `src/trace.ts` 턴별 진단(판단·프롬프트·생성·ctx·turnMs·firstBubbleMs, 최근 100턴, 암호화 kv) · `src/diagnostics.ts` 설정 > AI 모델 > '진단 파일 내보내기' → JSON(기기·perf·stats·trace·기억 목록·최근 대화 150) 공유
+- `src/agent/TopicTracker.ts` 화제 흐름(invite "궁금해?" / waning 짧은 맞장구 2연속) → regulate가 dig(파고들기, 기본) 또는 waning 지침 추가
 - `src/icons.tsx` SVG (UI용 라이브러리는 용량 작아 유지)
 - `audition/` 모델 오디션(시나리오·실행·블라인드 채점)
 
@@ -153,6 +154,8 @@
 - 2026-10-05: 사용자 프리뷰 설치. 스크린샷 대신 **진단 파일 내보내기** 추가(테스터가 직접 눌러야 생성, 대화 포함). 받은 JSON으로 턴별 지연·판단 여부·예산 분석 예정. 다음 앱 업데이트 = install_preview.bat 재실행 필요
 
 - 2026-10-05: **답장 알림 미리보기** (사용자 요청: 메신저처럼). 앱이 active가 아닐 때 답장 묶음 전송이 끝나면 즉시 로컬 알림(id 'his-chat' 덮어쓰기, 채널 chat HIGH, 잠금화면 PRIVATE), 본문 = 답장 120자 미리보기 / 설정 '알림 미리보기: 내용 보기 | "새 메시지"만'(기본 내용 보기). 앱 복귀 시 알림 정리. 권한은 첫 메시지 전송 때 요청. **위험**: Android 12+ 캐시 앱 프리저가 백그라운드 JS·생성을 멈출 수 있음 → 기기 테스트(보내고 바로 홈) 필요, 멈추면 생성 중에만 짧은 포그라운드 서비스(Android 14 shortService, 네이티브 모듈) 검토
+
+- 2026-10-05: **첫 실사용 대화 분석**(사용자 백업 복호화, 40메시지, 기억 0·♡ 0). 발견: ① 처음 3답이 임시 응답("응응 듣고 있어! 더 얘기해줘") 3연속 — LLM 실패/미준비 → 목업 폴백 ② "궁금하니?" 초대를 무시하고 "저녁 뭐 먹어?"로 화제 이탈, 지적 후에도 "오늘 하루 마무리 잘 해?" — self_disclosure의 "끝엔 그녀 하루 질문" 지시가 원인 ③ 맥락 없는 자기 얘기("낯을 가리는 편") ④ 말풍선이 문장 중간에서 잘림(40자 띄어쓰기 분할) ⑤ 답장 14~32초, 마지막 1건 3분(원인 불명 — 진단 파일 필요) ⑥ 기억 미생성(돌아보기 미실행/실패). 조치 v7.9: dig 지침(구체적 디테일 1개 질문, 화제 유지, 일반 질문 금지, "궁금해?"엔 바로 묻기, 힘든 얘기는 열어만 둠) 기본 적용 / waning(짧은 맞장구 2연속) 시 억지 질문 중단 / self_disclosure 수정(물으면 구체적으로, 그녀 화제와 이어질 때만, 끝엔 그녀 화제로 복귀) / dropRepeats(최근 남친 문장 반복 제거) / 말풍선 70자·쉼표에서만 분할 / LLM 실패 시 1.5초 후 재시도 + 목업 반복 금지·남친에게 묻는 말 대응 / keepAll을 Bubble로 이동(logic 순수화). 테스트 68
 
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
