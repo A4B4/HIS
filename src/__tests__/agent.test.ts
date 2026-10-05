@@ -51,8 +51,8 @@ test('en/ja parity for safety + key needs', () => {
 });
 
 test('note contents', () => {
-  assert.match(plan('s19').note, /구체적으로 답한다/);
-  assert.match(plan('s19').note, /\[대화 이어가기\]/);
+  assert.match(plan('s19').note, /구체적으로 답하고/);
+  assert.match(plan('s19').note, /\[이어가기\]/);
   assert.doesNotMatch(plan('s19').note, /피곤|일과|상태\]/); // 남친 일정 없음
   assert.match(plan('s16').note, /109/);
   assert.match(plan('s03').note, /\[욕구: 위로받고 싶음\]/);

@@ -5,12 +5,19 @@ import { shotsFor, systemPrompt, type MbtiType } from './persona';
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string };
 
-export const HISTORY = 12; // 최근 메시지 수
+export const HISTORY = 12; // 최근 메시지 수 (최소)
+export const STEP = 8; // 창 시작점을 8개 단위로만 옮김 → 여러 턴 동안 프롬프트 앞부분이 같아 KV 캐시 재사용
+// 실측(S25 Ultra): 매 턴 창이 1칸씩 밀려 대화 전체(400~500토큰)를 다시 계산 → 프롬프트만 11~17초
+
+export function historyWindow(history: Msg[]): Msg[] {
+  const start = Math.max(0, Math.floor((history.length - HISTORY) / STEP) * STEP);
+  return history.slice(start);
+}
 
 // 화면의 연속 말풍선을 한 턴으로 합치고, user/assistant가 번갈아 나오게 정리.
 export function buildMessages(history: Msg[], lang: Lang, type: MbtiType, name: string, note?: string): ChatMsg[] {
   const turns: ChatMsg[] = [];
-  for (const m of history.slice(-HISTORY)) {
+  for (const m of historyWindow(history)) {
     const role = m.sender === 'me' ? 'user' : 'assistant';
     const last = turns[turns.length - 1];
     if (last?.role === role) last.content += `\n${m.text}`;

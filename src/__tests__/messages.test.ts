@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMessages, HISTORY } from '../messages';
+import { buildMessages, HISTORY, historyWindow, STEP } from '../messages';
 import type { Msg } from '../logic';
 
 const m = (sender: 'me' | 'bf', text: string, i: number): Msg => ({ id: String(i), sender, text, ts: i });
@@ -27,7 +27,15 @@ test('only recent HISTORY messages used', () => {
   const texts = out.slice(7).map((x) => x.content);
   assert.ok(!texts.includes('msg0'));
   assert.equal(texts.at(-1), 'msg39');
-  assert.ok(texts.length <= HISTORY);
+  assert.ok(texts.length <= HISTORY + STEP);
+});
+
+test('history window start moves in steps (cache-friendly)', () => {
+  const mk = (n: number) => Array.from({ length: n }, (_, i) => m(i % 2 ? 'bf' : 'me', `msg${i}`, i));
+  const starts = [20, 21, 22, 23, 24, 25, 26, 27].map((n) => historyWindow(mk(n))[0].text);
+  assert.equal(new Set(starts).size, 1); // 8턴 동안 같은 시작점
+  assert.notEqual(historyWindow(mk(28))[0].text, starts[0]);
+  assert.ok(historyWindow(mk(27)).length >= HISTORY);
 });
 
 test('note is appended as final user turn (merged if last is user)', () => {

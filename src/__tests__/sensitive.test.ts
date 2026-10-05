@@ -43,7 +43,7 @@ test('sensitive → redirect to previous topic, no judge, no digging; crisis sti
   const r = regulate(m, 'ko', topicFlow(h, h[2].text));
   assert.deepEqual(r.directives, ['redirect']);
   assert.match(r.note, /\[화제 돌리기\].*너희 둘 얘기에 더 집중.*아까 하던 얘기\("오늘 운동하고 왔어"\)/);
-  assert.doesNotMatch(r.note, /대화 이어가기/);
+  assert.doesNotMatch(r.note, /\[이어가기\]/);
   const adv = regulate(sense('이 약 두 개 같이 먹어도 돼?'), 'ko');
   assert.deepEqual(adv.directives, ['advice']);
   assert.match(adv.note, /약사·의사·변호사/);

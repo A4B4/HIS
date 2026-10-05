@@ -76,3 +76,14 @@ export function timeSlot(d = new Date()): TimeSlot {
   if (h >= 21 || h < 1) return 'night';
   return 'lateNight';
 }
+
+// 아직 답하지 않은 그녀의 메시지 전부 (답장 말풍선이 그녀 메시지 뒤에 끼어들어도 놓치지 않게)
+// 실사용 버그: 답장 전송 중 그녀가 보낸 메시지 → 목록 끝이 남친 말풍선 → 빈 문자열로 판단·답장
+export function unansweredText(list: Msg[], answeredId?: string): string {
+  const from = answeredId ? list.findIndex((m) => m.id === answeredId) + 1 : 0;
+  return list
+    .slice(from)
+    .filter((m) => m.sender === 'me')
+    .map((m) => m.text)
+    .join('\n');
+}

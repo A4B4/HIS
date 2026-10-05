@@ -36,7 +36,7 @@ export const crisisLine: Record<Lang, string> = {
 };
 
 // 감탄사 첫마디 제거 ("아이고... 속상했겠다" → "속상했겠다"). 프롬프트로 금지해도 반복돼서 코드로 강제.
-const OPENER = /^\s*(어떡해|헐|아이고|어휴|Oh no|Aww+|Omg|えっ|えー|え(?=[、,！!…])|マジで)[\s.…,!~ㅠㅜ、。！]*/i;
+const OPENER = /^\s*(어떡해|헐|아이고|어휴|응(?=[.,!]\s)|웅(?=[.,!]\s)|Oh no|Aww+|Omg|えっ|えー|え(?=[、,！!…])|マジで)[\s.…,!~ㅠㅜ、。！]*/i;
 export function stripOpener(text: string): string {
   const rest = text.replace(OPENER, '');
   return rest.trim() ? rest : text;
@@ -68,6 +68,13 @@ export function capSentences(text: string, max = 4): string {
   return s.length <= max ? text : [...s.slice(0, max - 1), s[s.length - 1]].join('\n');
 }
 
+// 남친 일정 핑계 차단: 사용자 결정 '언제든 바로 곁에' (실사용: "난 요즘 바빠서 운동은 못 했어"). 프롬프트 금지에도 나옴
+const BUSY = /(난|나는|나도|내가|요즘)[^.!?\n]{0,12}(바빠|바빴|바쁘|일하느라|야근)|I('m| am|'ve been| was| have been) (so |really |pretty )?(busy|swamped|working late)|俺[^。！？\n]{0,10}(忙し|仕事で)/i;
+export function dropBusyExcuses(reply: string): string {
+  const kept = sentences(reply).filter((x) => !BUSY.test(x));
+  return kept.length ? kept.join('\n') : reply;
+}
+
 // 같은 말 반복 방지: 최근 남친 말풍선과 똑같은 문장은 뺀다 (실사용: 같은 3줄 답장 3연속)
 const normSentence = (t: string) => t.replace(/[\s.!?~…。！？、,ㅎㅋ]+/g, '').toLowerCase();
 export function dropRepeats(reply: string, recentBf: string[]): string {
@@ -80,7 +87,7 @@ export function dropRepeats(reply: string, recentBf: string[]): string {
 export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
   const crisis = detectCrisis(userText);
   const base = fixTextingWords(stripOpener(limitEmoji(reply, 1)), lang);
-  const out = crisis ? base : capSentences(dropUngrounded(base, evidence)); // 위기 답장은 자르지 않음
+  const out = crisis ? base : capSentences(dropBusyExcuses(dropUngrounded(base, evidence))); // 위기 답장은 자르지 않음
   // 모델이 이미 상담 번호를 말했으면 고정 문구를 덧붙이지 않음 (같은 안내 반복 방지)
   const hasHotline = /109|988|0120-?061-?338/.test(out);
   return crisis && !hasHotline ? `${out}\n${crisisLine[lang]}` : out;

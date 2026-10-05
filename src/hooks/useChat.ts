@@ -11,7 +11,7 @@ import { sense } from '../agent/MomentumSensor';
 import type { Lang } from '../i18n';
 import { getPerf, stats } from '../llm';
 import { contextCandidates } from '../agent/ContextBudget';
-import { splitIntoBubbles, timeSlot, type Msg } from '../logic';
+import { splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
 import { firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
@@ -36,11 +36,6 @@ function lastUserId(list: Msg[]): string | undefined {
 }
 
 // 마지막 연속 사용자 메시지 묶음 (분위기 판단·후처리 기준)
-function lastUserText(list: Msg[]): string {
-  const out: string[] = [];
-  for (let i = list.length - 1; i >= 0 && list[i].sender === 'me'; i--) out.unshift(list[i].text);
-  return out.join('\n');
-}
 
 interface Opts {
   ready: boolean; // 설정 로드 완료
@@ -158,15 +153,16 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
     if (busy.current) return; // 진행 중인 루프가 끝날 때 새 메시지를 확인함
     busy.current = true;
     beginKeepAlive(opts.current.lang); // 홈으로 나가도 답장 생성·알림이 이어지게 (Android, 최대 3분)
+    let regen = 0; // 생성 중 새 메시지가 오면 버리고 다시 (최대 2번) — 사람처럼 다 읽고 한 번에 답
     try {
       while (lastUserId(msgsRef.current) && lastUserId(msgsRef.current) !== answered.current) {
         const { engine: eng, lang: l, type: ty } = opts.current;
-        const userText = lastUserText(msgsRef.current);
+        const userText = unansweredText(msgsRef.current, answered.current) || unansweredText(msgsRef.current.slice(-1));
         const pre = planPacing(userText, [], Math.random, sense(userText).intensity);
         await wait(pre.read);
         commit(msgsRef.current.map((m) => (m.sender === 'me' && !m.read ? { ...m, read: true } : m)));
         const history = msgsRef.current;
-        answered.current = lastUserId(history);
+        const target = lastUserId(history);
         const t0 = Date.now();
         const judgesBefore = stats.judgeCount ?? 0;
         const sentAt = history.filter((m) => m.sender === 'me').slice(-1)[0]?.ts ?? t0;
@@ -202,6 +198,12 @@ export function useChat({ ready, engine, lang, type, name, preview }: Opts) {
             addTrace({ ts: t0, lang: l, need: '', source: '', stance: '', directives: [], judged: false, turnMs: Date.now() - t0, error: stats.lastError });
             return finalizeReply(userText, await mockEngine.reply(history, l, ty), l);
           });
+        if (lastUserId(msgsRef.current) !== target && regen < 2) {
+          regen++; // 생성하는 사이 그녀가 더 보냄 → 이 답은 버리고 전부 읽고 다시
+          continue;
+        }
+        regen = 0;
+        answered.current = target;
         await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
         await sendBursts(text, userText);
         const first = msgsRef.current.find((m) => m.sender === 'bf' && m.ts > sentAt);
