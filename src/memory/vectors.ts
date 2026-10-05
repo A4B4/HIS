@@ -1,6 +1,6 @@
 // P4 의미 검색 (선택): 기억 문장 임베딩을 int8로 줄여 저장(항목당 384바이트급), 코사인 유사도로 꺼내기 점수에 가산.
 // 임베딩 모델 파일이 있을 때만 쓰임. 없으면 규칙 꺼내기(logic.ts)만. 순수 함수.
-import { fromB64, toB64 } from '../seal';
+import { fromB64, toB64 } from '../b64';
 
 export type VecMap = Record<string, { t: string; v: string }>; // 기억 id → {임베딩한 문장, int8 base64}
 

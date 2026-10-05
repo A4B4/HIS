@@ -2,21 +2,11 @@
 // 형식: "enc1:" + base64(nonce 12바이트 | 암호문+태그). 순수 함수 → 테스트 가능.
 import { gcm } from '@noble/ciphers/aes.js';
 import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
+import { fromB64, toB64 } from './b64';
+
+export { fromB64, toB64 };
 
 export const PREFIX = 'enc1:';
-
-export function toB64(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-export function fromB64(s: string): Uint8Array {
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 export function seal(key: Uint8Array, plain: string, nonce: Uint8Array): string {
   const ct = gcm(key, nonce).encrypt(utf8ToBytes(plain));

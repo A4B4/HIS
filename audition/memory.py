@@ -13,7 +13,7 @@ def build(cases, phase):
     r = subprocess.run([npx, "--yes", "tsx", "scripts/build-memory.ts", "--phase", phase],
                        input=json.dumps(cases, ensure_ascii=False).encode("utf-8"), capture_output=True, cwd=ROOT)
     if r.returncode != 0:
-        raise RuntimeError("build-memory failed:\n" + r.stderr.decode("utf-8", "replace"))
+        raise RuntimeError("build-memory failed (git pull 뒤엔 npm install 먼저):\n" + r.stderr.decode("utf-8", "replace"))
     return {x["key"]: x for x in json.loads(r.stdout.decode("utf-8"))}
 
 
