@@ -25,7 +25,15 @@ export interface TopicFlow {
   waning: boolean; // 짧은 맞장구가 두 번 연속
   anchor?: string; // 돌아갈 직전 화제 (그녀의 이전 메시지, 논란·짧은 맞장구 제외)
   asked?: boolean; // 직전 남친 답장이 질문으로 끝났음 → 이번엔 묻지 않고 들어 주기 (매 턴 질문 = 취조, 진단 5차)
+  question?: boolean; // 그녀가 물었음 → 먼저 바로 답하기 (진단 2·6차: "캐치캐치를 알아?" → "어떤 노래가 제일 좋아?"로 회피)
+  closing?: boolean; // 자러 가거나 마치려 함 → 질문 없이 마무리 인사
 }
+
+// 그녀 마지막 말이 질문인가: "?" 또는 물음 어미("~니", "~냐", "~까", "어때"…)
+// (평서문과 겹치는 "알아·맞아·그치·아니"는 제외 — 물음표가 있을 때만 질문)
+const ASKS = /((?<!^아)니|냐|나요|까|어때|볼래|줄래|할래)[\s~ㅎㅋ.]*$|^(why|what|how|do you|are you|did you|can you)\b|か[\s。]*$/i;
+// 자러 가거나 대화를 마치려는 신호 → 질문 없이 다정하게 마무리 (진단 7차: "졸리네", "자게 냅두라", "디비자라"에 질문 5연속 → "잔다는데 무슨 기억타령이노")
+const CLOSING = /졸려|졸리|잘게|잘래|자야|잔다|자러|자게\s?(냅|놔|둬)|디비\s?자|이만\s?(잘|갈|자)|들어가\s?볼게|가볼게|씻고\s?올게|good ?night|gotta go|going to (bed|sleep)|sleepy|heading to bed|おやすみ|寝る|眠い|もう寝/i;
 
 export function topicFlow(history: Msg[], userText: string): TopicFlow {
   const g = herGroups(history);
@@ -40,5 +48,7 @@ export function topicFlow(history: Msg[], userText: string): TopicFlow {
     .reverse()
     .find((t) => t.trim().length >= 4 && !short(t) && !detectSensitive(t));
   const asked = endsWithQuestion(lastBf);
-  return { invite: INVITE.test(userText), waning: (short(userText) && !!prev && short(prev)) || terse, anchor: anchor ? anchor.slice(0, 40) : undefined, asked };
+  const lastLine = userText.trim().split('\n').pop() ?? '';
+  const question = /[?？]/.test(userText) || ASKS.test(lastLine.trim());
+  return { invite: INVITE.test(userText), waning: (short(userText) && !!prev && short(prev)) || terse, anchor: anchor ? anchor.slice(0, 40) : undefined, asked, question, closing: CLOSING.test(userText) };
 }

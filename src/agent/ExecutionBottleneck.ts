@@ -3,7 +3,7 @@
 // 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
 import prompts from '../prompts.json';
-import { dropAdvice, dropRepeatProbe, dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
+import { dropAdvice, dropQuestions, dropRepeatProbe, dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import { callNameLine, type MbtiType } from '../persona';
@@ -53,12 +53,14 @@ export async function runTurn(
   const plan = planContext(mandatory, cands, lang, perf, freshHistoryTokens(history, lang));
   // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
+  // 질문 금지 턴: 들어 주기·답이 짧아짐·마무리 — 모델이 물어도 코드로 뺌
+  const noQuestion = strategy.directives.some((d) => d === 'listen' || d === 'waning' || d === 'goodnight');
   let streamed: string | undefined;
   const onText = onFirst
     ? (soFar: string) => {
         if (streamed) return;
         const s = firstSentence(soFar);
-        if (s && sentenceOk(s, evidence, recentBf, lang)) {
+        if (s && sentenceOk(s, evidence, recentBf, lang) && !(noQuestion && /[?？]/.test(s))) {
           streamed = s;
           onFirst(s);
         }
@@ -69,7 +71,8 @@ export async function runTurn(
   // 그녀 말을 그대로 따라 하는 문장도 뺌 (진단 6차: "달리고있음 / 아무 생각이 나지않아" → 남친이 같은 두 줄을 그대로 보냄)
   const recentHer = history.slice(-6).filter((m) => m.sender === 'me').map((m) => m.text);
   const cleaned = dropRepeatProbe(dropRepeats(finalizeReply(userText, raw, lang, evidence), [...recentBf, ...recentHer]), recentBf);
-  const text = heavy ? dropAdvice(cleaned, userText) : cleaned; // 힘든 얘기엔 묻지 않은 조언 빼기
+  const advised = heavy ? dropAdvice(cleaned, userText) : cleaned; // 힘든 얘기엔 묻지 않은 조언 빼기
+  const text = noQuestion ? dropQuestions(advised) : advised;
   if (!text.trim() && !streamed) throw new Error('empty reply');
   if (looksGarbled(text, lang)) throw new Error('garbled reply'); // 깨진 출력은 보내지 않음 → 호출부가 다시 시도 // 실기기: 빈 말풍선 → 호출부가 다시 시도
   return { text, momentum, strategy, plan, streamed };

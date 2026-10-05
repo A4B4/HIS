@@ -71,7 +71,7 @@ test('topic flow (real test chat 2026-10-05): invite → dig, two short acks →
   const h = (texts: [string, string][]): Msg[] => texts.map(([s, text], i) => ({ id: String(i), sender: s as Msg['sender'], text, ts: i }));
   const invite = '컨디션 양호하비, 내가 무슨 운동했는지 궁금하니?';
   const f = topicFlow(h([['me', '오늘 운동하고 왔어'], ['bf', '멋있다'], ['me', invite]]), invite);
-  assert.deepEqual(f, { invite: true, waning: false, anchor: '오늘 운동하고 왔어', asked: false });
+  assert.deepEqual(f, { invite: true, waning: false, anchor: '오늘 운동하고 왔어', asked: false, question: true, closing: false });
   assert.ok(regulate(sense(invite), 'ko', f).directives.includes('dig'));
   const w = topicFlow(h([['me', '응'], ['bf', '그랬구나'], ['me', 'ㅇㅇ']]), 'ㅇㅇ');
   assert.equal(w.waning, true);
@@ -265,4 +265,25 @@ test('diag 6: emoji-only bubble joins the previous one; question detection ignor
   assert.equal(dropRepeatProbe('러너들 멋지다\n그 사람들 중에 제일 인상 깊었던 러너는 어떤 스타일이었어?\n✨', ['그 많은 사람들 중에 자기 눈에 특별히 신경 쓰이는 사람은 있어?', '혹시 어떤 순간에 제일 좋았어?']), '러너들 멋지다\n✨');
   // 그녀 말 그대로 따라 하기 제거 (실제: "달리고있음 / 아무 생각이 나지않아")
   assert.equal(dropRepeats('자기야, 지금 달리고 있는 중\n아무 생각이 나지 않아\n달릴 땐 머리가 비워지지 ㅎㅎ', ['달리고있음', '아무 생각이 나지않아']), '자기야, 지금 달리고 있는 중\n달릴 땐 머리가 비워지지 ㅎㅎ');
+});
+
+test('diag 7: wind-down → goodnight without questions; her question → answer first; aches are heavy; chat feedback not remembered', async () => {
+  const { topicFlow } = await import('../agent/TopicTracker');
+  const { regulate } = await import('../agent/CognitiveRegulator');
+  const { dropQuestions } = await import('../guard');
+  const { isChatMeta, dropChatMeta } = await import('../memory/reflect');
+  const h = (t: string): Msg[] => [{ id: '1', sender: 'bf', text: '그렇구나 😊', ts: 1 }, { id: '2', sender: 'me', text: t, ts: 2 }];
+  const plan = (t: string) => regulate(sense(t), 'ko', topicFlow(h(t), t)).directives;
+  for (const t of ['으어 졸리네', '자게 냅두라', '디비자라', '나 이제 잘게~', 'ok good night'])
+    assert.ok(plan(t).includes('goodnight'), t);
+  for (const t of ['캐치캐치를 알아?', '니가 함 말해볼래', '너는 보통 기분 안 좋을 때 뭐하니'])
+    assert.ok(plan(t).includes('answer'), t);
+  assert.ok(!plan('아니').includes('answer')); // "아니"(부정)는 질문 아님
+  assert.equal(dropQuestions('알겠어 😌\n혹시 오늘 하루 중에 제일 기억에 남는 건 뭐야? 😊'), '알겠어 😌');
+  assert.equal(dropQuestions('뭐 해?'), '뭐 해?'); // 다 지우면 빈 답 → 그대로
+  assert.equal(sense('아 배가 아프네').need, 'comfort');
+  assert.equal(sense('눈에 다래끼가 나서리').need, 'comfort');
+  assert.ok(isChatMeta({ key: '대화 속도', text: '자연스럽게 나타나도록 해' }));
+  assert.ok(!isChatMeta({ key: '승진시험', text: '승진시험 칠 예정이야' }));
+  assert.deepEqual(dropChatMeta({ memories: [{ kind: 'relationship', key: '대화 속도', text: '자연스럽게 나타나도록 해', weight: 2 }, { kind: 'person', key: '최예나', text: '최예나 캐치캐치 노래들으면서', weight: 1 }], resolved: [] }).memories.map((m) => m.key), ['최예나']);
 });

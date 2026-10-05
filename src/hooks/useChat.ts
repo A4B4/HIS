@@ -367,14 +367,15 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
   };
 
   // 남친 답장 길게 누르기 → ♡ 토글. ♡ 답장은 개인 예시 대화가 되어 말투가 그녀 취향을 닮아감
-  const toggleLike = (id: string) => {
+  // useCallback: 말풍선(memo)이 매 렌더마다 다시 그려지지 않게 — 긴 대화 스크롤 버벅임 (진단 6차)
+  const toggleLike = useCallback((id: string) => {
     const m = msgsRef.current.find((x) => x.id === id);
     if (!m || m.sender !== 'bf') return;
     commit(msgsRef.current.map((x) => (x.id === id ? { ...x, liked: !x.liked } : x)));
     favs.current = toggleFavorite(favs.current, msgsRef.current, id, opts.current.lang);
     setPersonalShots(shotsByLang(favs.current));
     saveFavorites(favs.current);
-  };
+  }, [commit]);
 
   const clear = () => {
     commit([]);

@@ -6,7 +6,7 @@ import type { MbtiType } from '../persona';
 import prompts from '../prompts.json';
 import * as kv from '../kv';
 import { emptyStore, mergeMemories, type MemoryStore } from './logic';
-import { buildReflectMessages, dropShotEchoes, parseReflection, pendingMsgs } from './reflect';
+import { buildReflectMessages, dropChatMeta, dropShotEchoes, isChatMeta, parseReflection, pendingMsgs } from './reflect';
 import { quantize, staleIds, type VecMap } from './vectors';
 
 const KEY = 'fbf.memory.v1';
@@ -40,7 +40,9 @@ export async function updateVectors(engine: Engine, store: MemoryStore): Promise
 export async function loadMemory(): Promise<MemoryStore> {
   try {
     const raw = await kv.getItem(KEY);
-    return raw ? { ...emptyStore(), ...(JSON.parse(raw) as MemoryStore) } : emptyStore();
+    if (!raw) return emptyStore();
+    const s = { ...emptyStore(), ...(JSON.parse(raw) as MemoryStore) };
+    return { ...s, items: s.items.filter((m) => !isChatMeta(m)) }; // 예전에 저장된 대화 피드백도 제외 (다음 저장 때 지워짐)
   } catch {
     return emptyStore();
   }
@@ -75,7 +77,7 @@ export async function reflectPending(engine: Engine, msgs: Msg[], lang: Lang, ty
     const raw = await engine.structured(buildReflectMessages(pending, store, lang, type, name), prompts.reflect_schema, { nPredict: 256, background: true });
     const parsed = parseReflection(raw);
     if (!parsed) return false;
-    const ex = dropShotEchoes(parsed, lang);
+    const ex = dropChatMeta(dropShotEchoes(parsed, lang));
     const now = Date.now();
     const latest = await loadMemory(); // 생성 중 바뀐 것(안부 표시 등) 반영
     const merged = { ...mergeMemories(latest, ex, now), reflectedUpTo: pending[pending.length - 1].ts };

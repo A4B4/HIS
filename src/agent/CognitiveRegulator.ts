@@ -39,7 +39,9 @@ export function regulate(m: Momentum, lang: Lang, flow: TopicFlow = { invite: fa
   if (selfDisclosure) directives.push('self_disclosure');
   // 질문은 격 턴으로: 직전에 물었거나 힘든 얘기면 묻지 않고 들어 주기 ("궁금해?"라고 하면 바로 묻기)
   // 실사용(진단 5차): dig가 매 턴 붙어 "어떤 상황에서 그런 생각이 제일 많이 들었어?"류 질문 연발
-  if (m.carry) directives.push('carry'); // 새 얘기 받아 주며 아까 마음 한 번 챙기기
+  if (flow.closing) directives.push('goodnight'); // 자러 가거나 마치려 하면 질문 없이 마무리 (물었으면 짧게 답하고)
+  else if (flow.question && !flow.invite) directives.push('answer'); // 그녀가 물었으면 되묻지 말고 먼저 답
+  else if (m.carry) directives.push('carry'); // 새 얘기 받아 주며 아까 마음 한 번 챙기기
   else if (flow.waning && !flow.invite) directives.push('waning');
   else if (!flow.invite && (flow.asked || HEAVY_NEEDS.includes(stance))) directives.push('listen');
   else directives.push('dig');

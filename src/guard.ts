@@ -92,6 +92,21 @@ export function dropAdvice(reply: string, userText: string): string {
   return kept.length ? kept.join('\n') : reply;
 }
 
+// 질문 금지 턴(들어 주기·마무리·답이 짧아짐)인데 모델이 또 물으면 코드로 뺌 — 지침만으로는 안 지켜짐 (진단 7차: listen인데 "혹시 오늘 뭐 먹고 싶었던 거 있어?")
+const QEND = /[?？][\s\p{Extended_Pictographic}‍️ㅎㅋ~]*$/u;
+export function dropQuestions(reply: string): string {
+  const kept: string[] = [];
+  let dropped = false;
+  for (const x of sentences(reply)) {
+    if (QEND.test(x) || (dropped && !/[\p{L}\p{N}]/u.test(x))) dropped = true; // 질문 + 그 뒤에 붙은 이모지만 있는 줄
+    else {
+      kept.push(x);
+      dropped = false;
+    }
+  }
+  return kept.some((x) => /[\p{L}\p{N}]/u.test(x)) ? kept.join('\n') : reply;
+}
+
 // 캐묻는 질문 반복 방지: 최근 남친 말풍선에 이미 "어떤 상황에서 / 언제 제일 …?"류가 있었으면 이번 답장 끝의 같은 질문은 뺀다
 // 실사용(진단 5차): "어떤 순간에 제일 강하게 들었어?" → "어떤 부분에서 제일 크게…?" → "어떤 상황에서 그런 생각이 제일 많이 들었어?"
 // 진단 6차: "제일 좋아하는 ~ 있어?", "제일 인상 깊었던 ~?", "특별히 신경 쓰이는 ~?"처럼 최상급 질문이 매 턴 반복 → 최상급 전반

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../theme';
 import type { Msg } from '../logic';
@@ -21,7 +22,8 @@ interface Props {
   onLongPress?: (id: string) => void; // 남친 답장 ♡ 토글
 }
 
-export function Bubble({ msg, lang, first, showTime, onLongPress }: Props) {
+// memo: 새 말풍선이 올 때 지난 말풍선 전체를 다시 그리지 않음 (긴 대화 스크롤 버벅임)
+export const Bubble = memo(function Bubble({ msg, lang, first, showTime, onLongPress }: Props) {
   const me = msg.sender === 'me';
   const meta = (
     <View style={[styles.meta, me ? styles.metaMe : null]}>
@@ -51,7 +53,7 @@ export function Bubble({ msg, lang, first, showTime, onLongPress }: Props) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', paddingHorizontal: 12, marginTop: 4 },

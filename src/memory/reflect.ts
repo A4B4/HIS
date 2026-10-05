@@ -33,6 +33,14 @@ export function buildReflectMessages(pending: Msg[], store: MemoryStore, lang: L
   return [{ role: 'system', content: systemPrompt(lang, type, name) }, ...shots, { role: 'user', content: task }];
 }
 
+// 대화 방식·앱에 대한 피드백은 그녀의 삶이 아님 → 기억하지 않음. 열린 고리로 남으면 나중에 "그 일 괜찮아?"로 먼저 물어볼 위험
+// (진단 5~7차: "relationship:대화 속도 — 자연스럽게 나타나도록 해"가 계속 남음. reflect 지시만으로는 기존 항목이 안 지워짐)
+const CHAT_META = /대화\s?(속도|방식|흐름)|말투|답장|문맥|동문서답|입력\s?중|인공지능|챗봇|자비스|\bAI\b|repl(y|ies)|chatbot|返信|チャット/i;
+export const isChatMeta = (m: { key: string; text: string }) => CHAT_META.test(`${m.key} ${m.text}`);
+export function dropChatMeta(ex: Extracted): Extracted {
+  return { ...ex, memories: ex.memories.filter((m) => !isChatMeta(m)) };
+}
+
 // 예시 대화(few-shot)를 그녀 얘기로 착각해 저장하는 것 차단 (실사용: "발표 망쳤어", "남사친 선물"이 기억으로 저장됨)
 const bigrams = (s: string) => {
   const t = s.toLowerCase().replace(/\s+/g, '');
