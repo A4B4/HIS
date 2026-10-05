@@ -175,6 +175,8 @@
 
 - 2026-10-05: **발열·배터리 최적화 + Android GPU**. 원인 점검: 기억 돌아보기가 대화 90초 멈출 때마다 실행(최대 40메시지 프롬프트 + 400토큰 생성 ≈ 1분 CPU 풀가동) → 10분 유휴·밀린 메시지 6개 이상·생성 256토큰으로 제한 / 앱 떠난 뒤 5분 지나면 모델 언로드(4.6GB 메모리 반환) / 대화 저장 800ms 묶기(말풍선마다 전체 암호화·쓰기 방지). GPU: llama.rn n_gpu_layers는 Android에서 OpenCL 변형이 로드돼야 작동 — 우리 빌드가 CPU 변형만 포함해 gpu:false였음 → install_preview.bat에 rnllama_v8_2_dotprod_i8mm_hexagon_opencl 추가(OpenCL 헤더·스텁 내장, Hexagon SDK 없으면 OpenCL만). 로더 조건: dotprod+i8mm+Hexagon지원 SoC+Adreno → S25 Ultra(SM8750) 해당. Adreno OpenCL은 **Q4_0/Q6_K만 가속** → Gemma-4-E4B Q4_0 GGUF 필요. GPU 켜면 kv_unified true·flash_attn off(세션 저장 호환). 진단: stats.lib(로드된 변형), sys, gpuReason
 
+- 2026-10-05: 앱 아이콘 교체(Expo 기본 → 핑크·라벤더 그라데이션 + 흰 말풍선 + 그라데이션 하트 + 반짝이). SVG를 Playwright로 렌더(`assets/source/icon-render.cjs`, 다시 만들 때 `node assets/source/icon-render.cjs assets`). icon 1024, 적응형 전경 512(0.8 축소, 안전 영역), 배경 512, 모노크롬 432(하트 구멍), favicon 48
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소
