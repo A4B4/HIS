@@ -7,6 +7,7 @@ import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
 import { embedPath, embedReady, modelPath, sessionPath } from './model';
 import type { MbtiType } from './persona';
+import { DEFAULT_PERF, updatePerf, type Perf } from './agent/ContextBudget';
 
 type LlamaContext = import('llama.rn').LlamaContext;
 
@@ -21,11 +22,30 @@ export interface LlmStats {
   warmMs?: number; // 예열(고정 프롬프트 계산) 시간
   reflectMs?: number; // 기억 돌아보기 시간
   embedMs?: number; // 기억 검색 임베딩 1회 시간
+  ctx?: string; // 이번 턴 맥락 예산 사용량 (used/budget, 뺀 후보 수)
   lastNeed?: string; // 마지막 판단 (설정 화면 표시용)
   lastError?: string;
 }
 
 export const stats: LlmStats = {};
+
+// 기기 실측 속도 (맥락 예산·판단 여부 결정, ContextBudget). 앱을 다시 켜도 이어서 학습
+const PERF_KEY = 'fbf.perf.v1';
+let perf: Perf = { ...DEFAULT_PERF };
+export const getPerf = () => perf;
+let perfLoaded = false;
+async function loadPerf() {
+  if (perfLoaded) return;
+  perfLoaded = true;
+  try {
+    const raw = await (await import('./kv')).getItem(PERF_KEY);
+    if (raw) perf = { ...DEFAULT_PERF, ...JSON.parse(raw) };
+  } catch {}
+}
+function learnPerf(s: Parameters<typeof updatePerf>[1]) {
+  perf = updatePerf(perf, s);
+  import('./kv').then((kv) => kv.setItem(PERF_KEY, JSON.stringify(perf))).catch(() => {});
+}
 
 const STOP = ['<end_of_turn>', '<eos>', '<|im_end|>', '<|endoftext|>'];
 
@@ -40,6 +60,7 @@ export async function loadLlm(): Promise<LlamaContext> {
   if (ctx) return ctx;
   if (loading) return loading;
   loading = (async () => {
+    await loadPerf();
     const { initLlama } = await import('llama.rn');
     const t0 = Date.now();
     const c = await initLlama({
@@ -144,6 +165,7 @@ export function createLlamaEngine(name: () => string): Engine {
         tokPerSec: Math.round(t.predicted_per_second * 10) / 10,
         predicted: t.predicted_n,
       });
+      learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms });
       return res.text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     },
     async judge(history, lang, type, instruction, schema) {
@@ -157,6 +179,7 @@ export function createLlamaEngine(name: () => string): Engine {
         response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
       }));
       stats.judgeMs = Date.now() - t0;
+      learnPerf({ judgeMs: stats.judgeMs });
       stats.lastNeed = res.text;
       return res.text;
     },

@@ -9,18 +9,19 @@ import { finalizeReply } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
 import { sense } from '../agent/MomentumSensor';
 import type { Lang } from '../i18n';
-import { stats } from '../llm';
+import { getPerf, stats } from '../llm';
+import { contextCandidates } from '../agent/ContextBudget';
 import { splitIntoBubbles, timeSlot, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
 import { firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearFollowups, dueFollowups, followupNote, followupTemplate, markDelivered, nextFollowAt, registerFromMessage } from '../proactive';
 import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship } from '../storage';
-import { checkinNote, logTurn, markCheckedIn, moodNote, moodPattern, needsCheckin } from '../mood';
+import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
 import { styleNote } from '../style';
 import { clearMemory, loadMemory, loadVectors, markAsked, reflectPending } from '../memory/store';
-import { memoryNote, recallMemories, threadNote, threadToAsk } from '../memory/logic';
+import { recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
 const IDLE_REFLECT_MS = 90_000; // 대화가 이만큼 멈추면 기억 돌아보기
@@ -162,13 +163,13 @@ export function useChat({ ready, engine, lang, type, name }: Opts) {
         const moodLogs = await loadMood();
         const q = eng.embed ? await Promise.race([eng.embed(userText, 'query').catch(() => null), wait(3000).then(() => null)]) : null;
         const sem = q ? { q, vecs: await loadVectors() } : undefined; // 의미 검색 (임베딩 모델 있을 때만)
-        const context = [memoryNote(recallMemories(await loadMemory(), userText, t0, 3, sem), l), moodNote(moodPattern(moodLogs, t0), l), styleNote(history, l)]
-          .filter(Boolean)
-          .join('\n');
+        // 맥락 후보(우선순위): 관련 기억 > 흐름 > 말투 → 실측 속도 예산 안에서 runTurn이 선택
+        const context = contextCandidates(recallMemories(await loadMemory(), userText, t0, 3, sem), moodPattern(moodLogs, t0), styleNote(history, l), l);
         // 지각 → 판단 → 실행 (src/agent)
-        const text = await runTurn(eng, history, userText, l, ty, new Date(), true, context)
+        const text = await runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf())
           .then((r) => {
             saveMood(logTurn(moodLogs, r.momentum, t0)); // 감정 흐름 기록 (화면엔 표시 안 함)
+            stats.ctx = `${r.plan.used}/${r.plan.budget}tok${r.plan.dropped ? ` -${r.plan.dropped}` : ''}`;
             return r.text;
           })
           .catch(async (e) => {
