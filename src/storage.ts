@@ -81,9 +81,10 @@ export interface Settings {
   type: MbtiType;
   lang: Lang | 'auto';
   bfName: string; // 빈 값 → 언어별 기본 이름
+  notifPreview: boolean; // 앱을 안 볼 때 답장 알림에 내용 미리보기
 }
 const SKEY = 'fbf.settings.v1';
-export const defaultSettings: Settings = { type: DEFAULT_TYPE, lang: 'auto', bfName: '' };
+export const defaultSettings: Settings = { type: DEFAULT_TYPE, lang: 'auto', bfName: '', notifPreview: true };
 
 export async function loadSettings(): Promise<Settings> {
   try {

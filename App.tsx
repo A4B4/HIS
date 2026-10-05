@@ -56,7 +56,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
     registerReflectTask();
   }, [loaded, engine, lang, settings.type]);
 
-  const { msgs, typing, send, clear, toggleLike } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name });
+  const { msgs, typing, send, clear, toggleLike } = useChat({ ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview });
   const listRef = useRef<FlatList<Msg>>(null);
 
   return (
