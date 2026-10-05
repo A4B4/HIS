@@ -74,6 +74,9 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
   const favs = useRef<Favorite[]>([]);
   const lastKey = useRef(0); // 입력창 마지막 키 입력 시각
   const composing = () => Date.now() - lastKey.current < COMPOSE_HOLD_MS; // 그녀가 지금 입력 중
+  const peeked = useRef(false); // 이번 입력 동안 '입력 중…'을 이미 잠깐 보였음
+  const peekUntil = useRef(0);
+  const hideUnlessPeek = () => Date.now() >= peekUntil.current && setTyping(false);
 
   const commit = useCallback((next: Msg[]) => {
     msgsRef.current = next;
@@ -90,7 +93,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
       setTyping(true);
       await wait(plan.typing[i]);
       while (composing()) {
-        setTyping(false);
+        hideUnlessPeek();
         await wait(300);
       }
       setTyping(false);
@@ -187,7 +190,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         const history = msgsRef.current;
         const target = lastUserId(history);
         // 읽고 잠깐 뒤 '입력 중…' — 생성하는 동안 화면이 멈춘 것처럼 보이지 않게 (실측 생성 7~13초)
-        const typingTimer = setTimeout(() => setTyping(true), Math.min(pre.think, 1500));
+        const typingTimer = setTimeout(() => !composing() && setTyping(true), Math.min(pre.think, 1500)); // 그녀가 입력 중이면 compose의 잠깐 표시만
         let lead: string | undefined; // 먼저 보낸 첫 문장
         const onFirst = (s: string) => {
           if (lastUserId(msgsRef.current) !== target || composing()) return; // 그 사이 그녀가 더 보냈거나 입력 중이면 먼저 보내지 않음
@@ -385,10 +388,21 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     saveRelationship({ since: null, celebrated: [] });
   };
 
-  // 그녀가 입력 중이면 '입력 중…'을 숨김 (둘이 동시에 치는 것처럼 보이지 않게). 다음 말풍선 때 다시 표시됨
+  // 그녀가 입력 중이면 '입력 중…'을 숨김. 단 답장을 준비 중이면 한 번 이어 치는 동안 1~2초만 잠깐 보였다 사라짐
+  // — 하려던 말을 멈추고 그녀 말을 기다리는 사람처럼 (사용자 결정). 다 보내고 4초 뒤 원래대로 표시·전송
   const compose = () => {
-    lastKey.current = Date.now();
-    setTyping(false);
+    const now = Date.now();
+    if (now - lastKey.current >= COMPOSE_HOLD_MS) peeked.current = false; // 새로 입력 시작 (보낸 뒤 첫 키 포함)
+    lastKey.current = now;
+    if (busy.current && !peeked.current) {
+      peeked.current = true;
+      const ms = 1000 + Math.random() * 1000;
+      peekUntil.current = now + ms;
+      setTyping(true);
+      setTimeout(() => composing() && setTyping(false), ms);
+      return;
+    }
+    hideUnlessPeek();
   };
 
   return { msgs, typing, send, clear, toggleLike, compose };
