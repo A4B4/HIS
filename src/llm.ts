@@ -29,6 +29,8 @@ export interface LlmStats {
   lastError?: string;
   gpuReason?: string; // GPU 미사용 이유
   fgs?: string; // 백그라운드 유지 서비스 상태 (진단)
+  sys?: string; // llama.cpp 시스템 정보 (진단)
+  lib?: string; // Android 네이티브 라이브러리 변형
 }
 
 export const stats: LlmStats = {};
@@ -46,7 +48,8 @@ async function loadPerf() {
     if (raw) perf = { ...DEFAULT_PERF, ...JSON.parse(raw) };
   } catch {}
 }
-// GPU 가속 (실험, 설정에서 켬): OpenCL(Adreno). 실측 S25 Ultra CPU 프롬프트 35 tok/s → GPU 효과 확인용
+// GPU 가속 (설정에서 켬): Android = Adreno OpenCL (Q4_0·Q6_K 모델에서 가속, Q4_K_M은 대부분 CPU로 돌아감)
+// 빌드에 OpenCL 변형(rnllama_v8_2_dotprod_i8mm_hexagon_opencl) 포함 필요 — install_preview.bat이 포함
 const GPU_KEY = 'fbf.gpu.v1';
 let gpuOn = false;
 export const gpuEnabled = () => gpuOn;
@@ -93,11 +96,15 @@ export async function loadLlm(): Promise<LlamaContext> {
       n_batch: 512,
       use_mmap: true,
       use_mlock: false,
-      n_gpu_layers: gpuOn ? 99 : 0, // 기본 CPU, 설정에서 GPU(OpenCL) 실험
+      n_gpu_layers: gpuOn ? 99 : 0,
+      // OpenCL에서 세션(KV) 저장·불러오기를 쓰려면 필요 (llama.rn README)
+      ...(gpuOn ? { kv_unified: true, flash_attn_type: 'off' } : {}),
     });
     stats.loadMs = Date.now() - t0;
     stats.gpu = c.gpu;
-    stats.gpuReason = c.gpu ? undefined : c.reasonNoGPU || undefined; // GPU를 켰는데 안 쓰이는 이유 (진단)
+    stats.gpuReason = c.gpu ? undefined : c.reasonNoGPU || undefined; // GPU 미사용 이유 (진단)
+    stats.sys = String(c.systemInfo ?? '').slice(0, 240); // CPU 기능·스레드 (진단)
+    stats.lib = String((c as unknown as { androidLib?: string }).androidLib ?? ''); // 로드된 네이티브 변형 (OpenCL 포함 여부)
     ctx = c;
     return c;
   })();

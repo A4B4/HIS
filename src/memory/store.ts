@@ -10,7 +10,7 @@ import { buildReflectMessages, dropShotEchoes, parseReflection, pendingMsgs } fr
 import { quantize, staleIds, type VecMap } from './vectors';
 
 const KEY = 'fbf.memory.v1';
-const MIN_PENDING = 2;
+const MIN_PENDING = 6; // 몇 마디로는 돌아보지 않음 (배터리)
 const VKEY = 'fbf.memvec.v1';
 
 export async function loadVectors(): Promise<VecMap> {
@@ -72,7 +72,7 @@ export async function reflectPending(engine: Engine, msgs: Msg[], lang: Lang, ty
     const store = await loadMemory();
     const pending = pendingMsgs(msgs, store);
     if (pending.length < MIN_PENDING) return false;
-    const raw = await engine.structured(buildReflectMessages(pending, store, lang, type, name), prompts.reflect_schema, { nPredict: 400, background: true });
+    const raw = await engine.structured(buildReflectMessages(pending, store, lang, type, name), prompts.reflect_schema, { nPredict: 256, background: true });
     const parsed = parseReflection(raw);
     if (!parsed) return false;
     const ex = dropShotEchoes(parsed, lang);

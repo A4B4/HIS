@@ -46,3 +46,8 @@ npx expo run:android --device       # 디버그 빌드 + PC Metro 연결 (Androi
 2. 처음 한 번 알림 권한 허용
 3. 앱을 닫고 기다리면 "새 메시지가 왔어요" 알림 → 누르면 안부 톡이 연타로 도착
 - 23시~8시에는 보내지 않고 다음 날 8:30으로 미룸
+
+## GPU 가속 (실험)
+- 설정 > AI 모델 > GPU 가속 켜기 → 다음 답장 때 모델 재로드
+- Adreno OpenCL은 **Q4_0 / Q6_K** 형식만 가속 → `gemma-4-E4B-it-Q4_0.gguf`를 PC에서 받아 폰 Download에 복사 → 설정 > 기기 파일에서 가져오기
+- 진단 파일의 `stats.lib`에 `opencl`이 들어가야 GPU 변형이 로드된 것, `gpuReason`은 GPU를 못 쓴 이유
