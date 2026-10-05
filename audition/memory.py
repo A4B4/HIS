@@ -28,6 +28,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     scen = json.loads((HERE / "memory_scenarios.json").read_text(encoding="utf-8"))
     cases = [{"key": s["id"], "lang": s["lang"], "type": a.type, "chat": s["chat"], "probe": s["probe"]} for s in scen]
+    out = HERE / "out" / f"{a.name}.jsonl"
+    print(f"결과 파일: {out.resolve()}  (돌아보기 8개 → 답장 8개 끝나면 생성, 약 5분)", flush=True)
 
     from llama_cpp import Llama
     llm = Llama(model_path=a.model, n_ctx=a.ctx, n_threads=a.threads, verbose=False)
@@ -43,7 +45,6 @@ def main():
         print(c["key"], c["reflect_ms"], "ms", c["extracted"][:120].replace("\n", " "), flush=True)
 
     rep = build(cases, "reply")
-    out = HERE / "out" / f"{a.name}.jsonl"
     out.parent.mkdir(exist_ok=True)
     ok = {"extract": 0, "thread": 0, "recall": 0}
     with out.open("w", encoding="utf-8") as f:
@@ -66,7 +67,17 @@ def main():
             print(s["id"], chk, reply[:70].replace("\n", " "), flush=True)
     n = len(scen)
     print(f"extract {ok['extract']}/{n} · thread {ok['thread']}/{n} · recall {ok['recall']}/{n}")
+    print(f"저장됨: {out.resolve()}", flush=True)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        import traceback
+        log = HERE / "out" / "memory_error.log"
+        log.parent.mkdir(exist_ok=True)
+        log.write_text(traceback.format_exc(), encoding="utf-8")
+        print(traceback.format_exc(), flush=True)
+        print(f"오류 저장: {log.resolve()}", flush=True)
+        sys.exit(1)
