@@ -142,6 +142,8 @@
 
 - 2026-10-05: **v7.7 판단 재측정 240건: 하이브리드 235/240 (97.9%)**, AI 단독 211(88%), 규칙 168. s25~s40 71→92/96, 기존 s01~s24 회귀 없음(143/144). 남은 오답: s40 첫눈 ko·ja 위로(4), s15 ja(1). 판단 평균 11.8초(PC). **v7.7 확정**. 남은 측정: 기억 오디션 v7.6(gemma_mem2), 폰 실측
 
+- 2026-10-05: 사용자 PC memory.py 실패: build-memory.ts → logic → vectors → seal → @noble/ciphers 없음(pull 후 npm install 안 함). 조치: base64를 `src/b64.ts`로 분리 → 기억 로직이 암호화 패키지에 의존 안 함(노블 없이 build-memory 동작 확인). memory.py 오류 문구에 npm install 안내
+
 ## TODO
 1-1-1. 사용자 Android 기기에서 dev build 설치 → 모델 가져오기 → load/prompt/gen 측정 (`docs/ANDROID.md`)
 2. 측정 결과로 조정: n_ctx/스레드/OpenCL(n_gpu_layers), 프롬프트 길이, 배포용 모델 다운로드 주소

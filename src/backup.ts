@@ -4,7 +4,7 @@
 import { gcm } from '@noble/ciphers/aes.js';
 import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 import { scryptAsync } from '@noble/hashes/scrypt.js';
-import { fromB64, toB64 } from './seal';
+import { fromB64, toB64 } from './b64';
 
 // 백업 대상 저장 키 (일정 안부는 알림 예약 id가 기기마다 달라 제외, 모델 이어받기 정보 제외)
 export const BACKUP_KEYS = ['fbf.chat.v1', 'fbf.settings.v1', 'fbf.memory.v1', 'fbf.favorites.v1', 'fbf.mood.v1', 'fbf.rel.v1'];
