@@ -43,5 +43,7 @@ export async function runTurn(
   const raw = await engine.reply(history, lang, type, plan.note || undefined);
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
   const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
-  return { text: dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf), momentum, strategy, plan };
+  const text = dropRepeats(finalizeReply(userText, raw, lang, evidence), recentBf);
+  if (!text.trim()) throw new Error('empty reply'); // 실기기: 빈 말풍선 → 호출부가 다시 시도
+  return { text, momentum, strategy, plan };
 }

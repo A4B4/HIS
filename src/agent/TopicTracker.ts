@@ -30,9 +30,12 @@ export function topicFlow(history: Msg[], userText: string): TopicFlow {
   const g = herGroups(history);
   const prev = g.length >= 2 ? g[g.length - 2] : '';
   const short = (t: string) => SHORT_ACK.test(t.trim());
+  // 실사용: 빵집 얘기에 질문 3연속 → "식빵이영", "없는거같아" → 화제 전환. 직전에 그가 물었는데 짧게만 답하면 또 묻지 않음
+  const lastBf = [...history].reverse().find((m) => m.sender === 'bf')?.text ?? '';
+  const terse = [...userText.trim()].length <= 8 && /[?？]\s*$/.test(lastBf) && !/[?？]/.test(userText);
   const anchor = g
     .slice(0, -1)
     .reverse()
     .find((t) => t.trim().length >= 4 && !short(t) && !detectSensitive(t));
-  return { invite: INVITE.test(userText), waning: short(userText) && !!prev && short(prev), anchor: anchor ? anchor.slice(0, 40) : undefined };
+  return { invite: INVITE.test(userText), waning: (short(userText) && !!prev && short(prev)) || terse, anchor: anchor ? anchor.slice(0, 40) : undefined };
 }
