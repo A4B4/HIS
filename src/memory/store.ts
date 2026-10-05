@@ -6,7 +6,7 @@ import type { MbtiType } from '../persona';
 import prompts from '../prompts.json';
 import * as kv from '../kv';
 import { emptyStore, mergeMemories, type MemoryStore } from './logic';
-import { buildReflectMessages, parseReflection, pendingMsgs } from './reflect';
+import { buildReflectMessages, dropShotEchoes, parseReflection, pendingMsgs } from './reflect';
 import { quantize, staleIds, type VecMap } from './vectors';
 
 const KEY = 'fbf.memory.v1';
@@ -73,8 +73,9 @@ export async function reflectPending(engine: Engine, msgs: Msg[], lang: Lang, ty
     const pending = pendingMsgs(msgs, store);
     if (pending.length < MIN_PENDING) return false;
     const raw = await engine.structured(buildReflectMessages(pending, store, lang, type, name), prompts.reflect_schema, { nPredict: 400, background: true });
-    const ex = parseReflection(raw);
-    if (!ex) return false;
+    const parsed = parseReflection(raw);
+    if (!parsed) return false;
+    const ex = dropShotEchoes(parsed, lang);
     const now = Date.now();
     const latest = await loadMemory(); // 생성 중 바뀐 것(안부 표시 등) 반영
     const merged = { ...mergeMemories(latest, ex, now), reflectedUpTo: pending[pending.length - 1].ts };

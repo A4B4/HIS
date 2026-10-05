@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
 import { t, type Lang } from '../i18n';
 import { deleteEmbed, deleteModel, downloadModel, embedReady, importEmbedFromDevice, importModelFromDevice, MODEL, modelStatus, type ModelStatus } from '../model';
-import { stats, unloadEmbed, unloadLlm } from '../llm';
+import { gpuEnabled, setGpu, stats, unloadEmbed, unloadLlm } from '../llm';
 import { exportDiagnostics } from '../diagnostics';
 
 export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: ModelStatus) => void }) {
@@ -13,6 +13,7 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [embed, setEmbed] = useState(false);
+  const [gpu, setGpuState] = useState(gpuEnabled());
 
   const refresh = useCallback(async () => {
     setEmbed(await embedReady());
@@ -97,6 +98,12 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
       )}
       {!!stats.lastError && <Text style={styles.error}>{`last error: ${stats.lastError}`}</Text>}
       {perf.length > 0 && <Text style={styles.perf}>{`${t(lang, 'perf')}: ${perf.join(' · ')}`}</Text>}
+      {!busy && status === 'ready' && (
+        <Btn
+          label={`${t(lang, 'gpuAccel')}: ${t(lang, gpu ? 'on' : 'off')}`}
+          onPress={() => run(async () => (await setGpu(!gpu), setGpuState(!gpu)))}
+        />
+      )}
       {!busy && <Btn label={t(lang, 'exportDiag')} onPress={() => run(exportDiagnostics)} />}
     </View>
   );

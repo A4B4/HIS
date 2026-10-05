@@ -43,6 +43,22 @@ async function loadPerf() {
     if (raw) perf = { ...DEFAULT_PERF, ...JSON.parse(raw) };
   } catch {}
 }
+// GPU 가속 (실험, 설정에서 켬): OpenCL(Adreno). 실측 S25 Ultra CPU 프롬프트 35 tok/s → GPU 효과 확인용
+const GPU_KEY = 'fbf.gpu.v1';
+let gpuOn = false;
+export const gpuEnabled = () => gpuOn;
+async function loadGpu() {
+  try {
+    gpuOn = (await (await import('./kv')).getItem(GPU_KEY)) === '1';
+  } catch {}
+}
+export async function setGpu(on: boolean) {
+  gpuOn = on;
+  await (await import('./kv')).setItem(GPU_KEY, on ? '1' : '0').catch(() => {});
+  await unloadLlm(); // 다음 답장 때 새 설정으로 다시 로드
+  perf = { ...DEFAULT_PERF }; // 속도가 달라지므로 다시 학습
+}
+
 function learnPerf(s: Parameters<typeof updatePerf>[1]) {
   perf = updatePerf(perf, s);
   import('./kv').then((kv) => kv.setItem(PERF_KEY, JSON.stringify(perf))).catch(() => {});
@@ -62,6 +78,7 @@ export async function loadLlm(): Promise<LlamaContext> {
   if (loading) return loading;
   loading = (async () => {
     await loadPerf();
+    await loadGpu();
     const { initLlama } = await import('llama.rn');
     const t0 = Date.now();
     const c = await initLlama({
@@ -70,7 +87,7 @@ export async function loadLlm(): Promise<LlamaContext> {
       n_batch: 512,
       use_mmap: true,
       use_mlock: false,
-      n_gpu_layers: 0, // CPU 우선. 실측 후 OpenCL(Adreno) 검토
+      n_gpu_layers: gpuOn ? 99 : 0, // 기본 CPU, 설정에서 GPU(OpenCL) 실험
     });
     stats.loadMs = Date.now() - t0;
     stats.gpu = c.gpu;

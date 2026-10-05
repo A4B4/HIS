@@ -33,6 +33,26 @@ export function buildReflectMessages(pending: Msg[], store: MemoryStore, lang: L
   return [{ role: 'system', content: systemPrompt(lang, type, name) }, ...shots, { role: 'user', content: task }];
 }
 
+// 예시 대화(few-shot)를 그녀 얘기로 착각해 저장하는 것 차단 (실사용: "발표 망쳤어", "남사친 선물"이 기억으로 저장됨)
+const bigrams = (s: string) => {
+  const t = s.toLowerCase().replace(/\s+/g, '');
+  const out = new Set<string>();
+  for (let i = 0; i + 1 < t.length; i++) out.add(t.slice(i, i + 2));
+  return out;
+};
+export function dropShotEchoes(ex: Extracted, lang: Lang): Extracted {
+  const shots = shotsFor(lang).map(([u]) => bigrams(u));
+  const echo = (text: string) => {
+    const b = bigrams(text);
+    return shots.some((s) => {
+      let inter = 0;
+      for (const x of b) if (s.has(x)) inter++;
+      return inter / Math.max(1, Math.min(b.size, s.size)) >= 0.6;
+    });
+  };
+  return { ...ex, memories: ex.memories.filter((m) => !echo(m.text)) };
+}
+
 export function parseReflection(raw: string): Extracted | null {
   try {
     const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));

@@ -88,3 +88,23 @@ test('repeat guard + bubbles split only at sentence/comma', async () => {
     '나도 가끔 너무 무리하는 건 아닌가 싶을 때가 있는데 너처럼 꾸준히 하는 거 보면 나도 자극받는다.',
   ]);
 });
+
+test('real chat fixes (diag 2026-10-05): unanswered text, busy excuses, few-shot echoes, lone 응', async () => {
+  const { unansweredText } = await import('../logic');
+  const { dropBusyExcuses, stripOpener } = await import('../guard');
+  const { dropShotEchoes } = await import('../memory/reflect');
+  const list: Msg[] = [
+    { id: 'a', sender: 'me', text: '오', ts: 1 },
+    { id: 'b', sender: 'me', text: '나 오늘 턱걸이 엄청 했지', ts: 2 },
+    { id: 'c', sender: 'bf', text: '응.', ts: 3 },
+    { id: 'd', sender: 'me', text: '그나저나 점심은 뭐 먹을거니?', ts: 4 },
+    { id: 'e', sender: 'bf', text: '그렇구나.', ts: 5 }, // 그녀 메시지 뒤에 늦게 도착한 말풍선
+  ];
+  assert.equal(unansweredText(list, 'b'), '그나저나 점심은 뭐 먹을거니?');
+  assert.equal(unansweredText(list), '오\n나 오늘 턱걸이 엄청 했지\n그나저나 점심은 뭐 먹을거니?');
+  assert.equal(dropBusyExcuses('포기하고 싶을 만큼 힘들었구나.\n난 요즘 바빠서 운동은 못 했어.\n가장 힘든 순간은 언제였어?'), '포기하고 싶을 만큼 힘들었구나.\n가장 힘든 순간은 언제였어?');
+  assert.equal(dropBusyExcuses('너 요즘 바쁘지?'), '너 요즘 바쁘지?');
+  assert.equal(stripOpener('응. 그냥 너랑 얘기하는 게 좋아'), '그냥 너랑 얘기하는 게 좋아');
+  const ex = dropShotEchoes({ memories: [{ kind: 'thread', key: '발표', text: '발표 완전 망쳤어', weight: 3 }, { kind: 'like', key: '턱걸이', text: '턱걸이로 등 운동하는 걸 좋아함', weight: 2 }], resolved: [] }, 'ko');
+  assert.deepEqual(ex.memories.map((m) => m.key), ['턱걸이']);
+});
