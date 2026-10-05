@@ -21,7 +21,7 @@ export interface Judgement {
 // 규칙이 기본값('connect')으로 떨어졌을 때만 AI가 판단한다 → 처음 보는 감정·돌려 말한 표현 담당
 const RULE_CONFIDENT: Need[] = ['crisis', 'space', 'reassurance', 'attention', 'celebrate', 'playful', 'comfort'];
 export function needsJudge(rules: Momentum): boolean {
-  return !RULE_CONFIDENT.includes(rules.need) && !rules.aboutHim;
+  return !RULE_CONFIDENT.includes(rules.need) && !rules.aboutHim && !rules.sensitive; // 논란 주제는 판단 없이 바로 화제 돌리기
 }
 
 export const SENSE_INSTRUCTION = prompts.sense_instruction;
