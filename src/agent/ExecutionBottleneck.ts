@@ -8,6 +8,7 @@ import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import { callNameLine, type MbtiType } from '../persona';
 import { lessonHints, strictQuestions, type Lessons } from '../lessons';
+import { ABOUT_HER } from '../memory/logic';
 import { NEEDS, sense, withInertia, type Momentum, type Need } from './MomentumSensor';
 import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
 import { MOVES, regulate, ruleMove, selfPlanNote, type Move, type Strategy } from './CognitiveRegulator';
@@ -61,8 +62,12 @@ export async function runTurn(
   const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), [...gapHint, ...photoHint, ...lessonHints(lessons, now.getTime())]);
   // 직전에 물었음 — "질문 많아"를 2번+ 들었으면 최근 말풍선 6개 중 질문이 있어도 (이번엔 묻지 않고 들어 주기)
   const askedRecently = !!flow.asked || (strictQuestions(lessons, now.getTime()) && recentBf.slice(-6).some((t) => /[?？]/.test(t)));
-  const mandatory = [note, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
-  const plan = planContext(mandatory, cands, lang, perf, freshHistoryTokens(history, lang));
+  // 그녀가 자기에 대해 물으면 기억은 예산과 무관하게 꼭 넣음 (빠지면 막연한 답 → "회피하시남")
+  const aboutHer = ABOUT_HER.test(userText);
+  const mem = aboutHer ? cands.filter((c) => c.group === 'memory') : [];
+  const herNote = mem.length ? [prompts.memory_label[lang], ...mem.map((c) => c.text)].join('\n') : '';
+  const mandatory = [note, herNote, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
+  const plan = planContext(mandatory, aboutHer ? cands.filter((c) => c.group !== 'memory') : cands, lang, perf, freshHistoryTokens(history, lang));
   // 모델의 할 일 → 최종 할 일: 자러 가면 마무리 고정, 직전에 물었으면 이번엔 묻지 않음(취조 방지, "궁금해?"면 예외)
   const finalMove = (m: Move | undefined): Move => {
     if (flow.closing) return 'wrapup';

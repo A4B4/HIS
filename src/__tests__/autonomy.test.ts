@@ -398,3 +398,23 @@ test('photos: the latest photo goes to the model as an image, older ones as "[�
   const prompts = (await import('../prompts.json')).default as { photo_unseen: Record<string, string> };
   assert.match(prompts.photo_unseen.ko, /지어내지 말고/);
 });
+
+test('about her: "난 어떤 사람 같니?" recalls what he knows even without shared words, always in the note', async () => {
+  const { ABOUT_HER, recallAboutHer, recallMemories, emptyStore } = await import('../memory/logic');
+  const now = 1_000_000_000_000;
+  const store = { ...emptyStore(), items: [
+    { id: '1', kind: 'thread' as const, key: '다래끼', text: '다래끼 초기라네', weight: 2, ts: now, seen: now, open: true },
+    { id: '2', kind: 'like' as const, key: '턱걸이', text: '턱걸이를 좋아함', weight: 3, ts: now, seen: now },
+    { id: '3', kind: 'thread' as const, key: '이사', text: '이사 끝남', weight: 3, ts: now, seen: now, open: false },
+  ] };
+  for (const t of ['난 어떤 사람 같니?', '나에 대해 뭘 알아?', '기억나?', 'what do you know about me']) assert.ok(ABOUT_HER.test(t), t);
+  assert.ok(!ABOUT_HER.test('오늘 날씨 좋다'));
+  assert.deepEqual(recallMemories(store, '난 어떤 사람 같니?', now), []); // 단어가 안 겹쳐 기존 방식으론 0개
+  assert.deepEqual(recallAboutHer(store, now).map((m) => m.key), ['턱걸이', '다래끼']); // 끝난 일 제외, 중요한 것부터
+  const notes: string[] = [];
+  const fake: Engine = { reply: async (_h, _l, _t, note) => (notes.push(note ?? ''), 'PLAN: need=connect move=answer\n넌 꾸준한 사람이야 🥰') };
+  const { contextCandidates } = await import('../agent/ContextBudget');
+  const cands = contextCandidates(recallAboutHer(store, now), null, '', 'ko');
+  await runTurn(fake, [{ id: 'u', sender: 'me', text: '난 어떤 사람 같니?', ts: 1 }], '난 어떤 사람 같니?', 'ko', 'ENFJ', new Date(now), false, cands, { ...DEFAULT_PERF, promptTps: 1 });
+  assert.match(notes.at(-1)!, /턱걸이를 좋아함[\s\S]*다래끼 초기라네|다래끼 초기라네[\s\S]*턱걸이를 좋아함/); // 예산이 아주 작아도 들어감
+});

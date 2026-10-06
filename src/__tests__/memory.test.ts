@@ -112,3 +112,19 @@ test('implied threads from person memories (audition mem2 m02/m05/m07); recall "
   assert.ok(got.some((m) => m.key === '親友 ゆき'));
   assert.equal(new Set(got.map((m) => m.text)).size, got.length); // 같은 문장 중복 없음
 });
+
+test('reflection works oldest-first in chunks of 24 and never stalls on bf-only stretches', async () => {
+  const { pendingMsgs } = await import('../memory/reflect');
+  const { emptyStore } = await import('../memory/logic');
+  const mk = (n: number, who: (i: number) => 'me' | 'bf') => Array.from({ length: n }, (_, i) => ({ id: String(i), sender: who(i), text: `m${i}`, ts: i + 1 }));
+  const chat = mk(60, (i) => (i % 2 ? 'bf' : 'me'));
+  const first = pendingMsgs(chat, emptyStore());
+  assert.equal(first.length, 24);
+  assert.equal(first[0].text, 'm0'); // 오래된 것부터
+  const next = pendingMsgs(chat, { ...emptyStore(), reflectedUpTo: first.at(-1)!.ts });
+  assert.equal(next[0].text, 'm24'); // 이어서
+  const bfFirst = [...mk(30, () => 'bf'), ...mk(5, () => 'me').map((m, i) => ({ ...m, id: `x${i}`, ts: 100 + i }))];
+  const p = pendingMsgs(bfFirst, emptyStore());
+  assert.ok(p.some((m) => m.sender === 'me')); // 남친 말 30개 뒤의 그녀 말까지 도달
+  assert.deepEqual(pendingMsgs(mk(10, () => 'bf'), emptyStore()), []);
+});

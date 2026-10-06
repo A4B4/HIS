@@ -114,6 +114,18 @@ export function recallMemories(store: MemoryStore, text: string, now: number, k 
     .slice(0, k);
 }
 
+// 그녀가 자기 자신에 대해 묻거나("난 어떤 사람 같니?", "나에 대해 뭘 알아?", "기억나?") — 단어가 안 겹쳐도
+// 그동안 알게 된 그녀를 꺼냄 (진단 8차: 기억 6~10개가 있는데 막연한 답 → "왜 답변 회피하시남")
+export const ABOUT_HER = /(나|난|날|내가|나를|나에)\s?(어떤\s?사람|에\s?대해|대해서|얼마나\s?알|누구)|기억\s?(나|해|하니|하냐)\??$|what (do you know|kind of person|have you learned).{0,20}\bme\b|tell me about (myself|me)|私のこと|どんな人/i;
+export function recallAboutHer(store: MemoryStore, now: number, k = 5): Memory[] {
+  return store.items
+    .filter((m) => !(m.kind === 'thread' && !m.open)) // 끝난 일 제외
+    .sort((a, b) => b.weight - a.weight || b.seen - a.seen)
+    .filter((m, i, all) => all.findIndex((o) => o.text === m.text) === i)
+    .slice(0, k)
+    .filter((m) => now - m.seen < 120 * DAY);
+}
+
 export function memoryNote(list: Memory[], lang: Lang): string {
   if (!list.length) return '';
   return [prompts.memory_label[lang], ...list.map((m) => `- ${m.text}`)].join('\n');

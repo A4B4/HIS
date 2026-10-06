@@ -22,20 +22,24 @@ test('system + few-shot first, consecutive bubbles merged, leading assistant dro
 });
 
 test('only recent HISTORY messages used', () => {
-  const history = Array.from({ length: 40 }, (_, i) => m(i % 2 ? 'bf' : 'me', `msg${i}`, i));
+  const history = Array.from({ length: 60 }, (_, i) => m(i % 2 ? 'bf' : 'me', `msg${i}`, i));
   const out = buildMessages(history, 'en', 'ESFP', 'Ethan');
   const texts = out.slice(7).map((x) => x.content);
   assert.ok(!texts.includes('msg0'));
-  assert.equal(texts.at(-1), 'msg39');
+  assert.equal(texts.at(-1), 'msg59');
   assert.ok(texts.length <= HISTORY + STEP);
 });
 
-test('history window start moves in steps (cache-friendly)', () => {
-  const mk = (n: number) => Array.from({ length: n }, (_, i) => m(i % 2 ? 'bf' : 'me', `msg${i}`, i));
-  const starts = [20, 21, 22, 23, 24, 25, 26, 27].map((n) => historyWindow(mk(n))[0].text);
-  assert.equal(new Set(starts).size, 1); // 8턴 동안 같은 시작점
-  assert.notEqual(historyWindow(mk(28))[0].text, starts[0]);
-  assert.ok(historyWindow(mk(27)).length >= HISTORY);
+test('history window start moves in steps (cache-friendly), capped by length', () => {
+  const mk = (n: number, len = 6) => Array.from({ length: n }, (_, i) => m(i % 2 ? 'bf' : 'me', `msg${i}`.padEnd(len, '.'), i));
+  const starts = Array.from({ length: STEP }, (_, k) => historyWindow(mk(48 + k))[0].text);
+  assert.equal(new Set(starts).size, 1); // STEP(24)개 말풍선 동안 같은 시작점
+  assert.notEqual(historyWindow(mk(48 + STEP))[0].text, starts[0]);
+  assert.ok(historyWindow(mk(47)).length >= HISTORY);
+  // 긴 메시지가 많으면 글자 상한(2400자) 안으로 12개씩 더 잘림, 최소 12개는 남김
+  const long = historyWindow(mk(40, 150));
+  assert.ok(long.reduce((n, x) => n + x.text.length, 0) <= 2400 || long.length <= 12);
+  assert.ok(long.length >= 12);
 });
 
 test('note is appended as final user turn (merged if last is user)', () => {

@@ -25,7 +25,7 @@ import { styleNote } from '../style';
 import { addTrace, clearTrace, patchLastTrace } from '../trace';
 import { beginKeepAlive, endKeepAlive } from '../keepAlive';
 import { clearMemory, loadMemory, loadVectors, markAsked, reflectPending } from '../memory/store';
-import { recallMemories, threadNote, threadToAsk } from '../memory/logic';
+import { ABOUT_HER, recallAboutHer, recallMemories, threadNote, threadToAsk } from '../memory/logic';
 
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
 const IDLE_REFLECT_MS = 10 * 60_000; // 대화가 10분 멈추면 기억 돌아보기 (90초였을 때 쉴 때마다 1분 가까이 CPU 풀가동 → 발열·배터리)
@@ -211,7 +211,10 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         const q = eng.embed ? await Promise.race([eng.embed(userText, 'query').catch(() => null), wait(3000).then(() => null)]) : null;
         const sem = q ? { q, vecs: await loadVectors() } : undefined; // 의미 검색 (임베딩 모델 있을 때만)
         // 맥락 후보(우선순위): 관련 기억 > 흐름 > 말투 → 실측 속도 예산 안에서 runTurn이 선택
-        const context = contextCandidates(recallMemories(await loadMemory(), userText, t0, 3, sem), moodPattern(moodLogs, t0), styleNote(history, l), l);
+        const store = await loadMemory();
+        // 그녀가 자기에 대해 물으면 단어가 안 겹쳐도 그동안 알게 된 그녀를 꺼냄 (최대 5개)
+        const recalled = ABOUT_HER.test(userText) ? recallAboutHer(store, t0) : recallMemories(store, userText, t0, 3, sem);
+        const context = contextCandidates(recalled, moodPattern(moodLogs, t0), styleNote(history, l), l);
         // 지각 → 판단 → 실행 (src/agent)
         const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf(), onFirst, lessons.current);
         // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)

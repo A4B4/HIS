@@ -9,12 +9,17 @@ export type ChatPart = { type: 'text'; text: string } | { type: 'image_url'; ima
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string | ChatPart[] };
 const PHOTO: Record<Lang, string> = { ko: '[사진]', en: '[photo]', ja: '[写真]' };
 
-export const HISTORY = 12; // 최근 메시지 수 (최소)
-export const STEP = 8; // 창 시작점을 8개 단위로만 옮김 → 여러 턴 동안 프롬프트 앞부분이 같아 KV 캐시 재사용
-// 실측(S25 Ultra): 매 턴 창이 1칸씩 밀려 대화 전체(400~500토큰)를 다시 계산 → 프롬프트만 11~17초
+export const HISTORY = 24; // 최근 말풍선 수 (최소) — 대화를 더 길게 기억 (12 → 24)
+export const STEP = 24; // 창 시작점을 24개 단위로만 옮김 → 여러 턴 동안 프롬프트 앞부분이 같아 KV 캐시 재사용
+// 실측(S25 Ultra): 매 턴 1칸씩 밀면 대화 전체(400~500토큰) 재계산 → 프롬프트만 11~17초 / 8개 단위였을 땐 창이 옮겨질 때마다
+// ~1,000토큰 재계산으로 그 턴만 30~40초(진단 8차 60턴 중 4회) → 24개 단위로 3배 덜 자주, 평소 턴은 새 말만 계산이라 같음
+const MAX_CHARS = 2400; // 창 안 글자 상한 — 긴 메시지가 많아도 n_ctx(4096) 안에 (system·대응표 ~1,500토큰 + 답장 여유)
 
 export function historyWindow(history: Msg[]): Msg[] {
-  const start = Math.max(0, Math.floor((history.length - HISTORY) / STEP) * STEP);
+  let start = Math.max(0, Math.floor((history.length - HISTORY) / STEP) * STEP);
+  // 글자가 너무 많으면 12개씩 더 잘라냄 (내용으로만 정해져서 다음 턴에도 같은 시작점 → 캐시 유지)
+  const chars = (from: number) => history.slice(from).reduce((n, m) => n + m.text.length, 0);
+  while (history.length - start > 12 && chars(start) > MAX_CHARS) start += 12;
   return history.slice(start);
 }
 

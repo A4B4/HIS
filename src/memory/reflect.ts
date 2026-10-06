@@ -9,11 +9,16 @@ import prompts from '../prompts.json';
 import { KINDS, type Extracted, type MemoryStore } from './logic';
 
 const LANG_NAME: Record<Lang, string> = { ko: 'Korean', en: 'English', ja: 'Japanese' };
-const MAX_LINES = 40; // 한 번에 돌아볼 최대 메시지
+// 한 번에 돌아볼 최대 메시지: 40 → 24 (진단 8차: 1,117토큰 프롬프트로 앱 켜진 채 88초 CPU — 발열)
+// 오래된 것부터 24개씩 → reflectedUpTo가 거기까지만 전진하므로 남은 건 다음 유휴 때 이어서 (잘려 나가는 대화 없음)
+const MAX_LINES = 24;
 
 export function pendingMsgs(msgs: Msg[], store: MemoryStore): Msg[] {
   const p = msgs.filter((m) => m.ts > store.reflectedUpTo);
-  return p.some((m) => m.sender === 'me') ? p.slice(-MAX_LINES) : [];
+  const first = p.findIndex((m) => m.sender === 'me');
+  if (first < 0) return [];
+  // 그녀의 첫 말 바로 앞(남친 말 몇 개는 맥락)부터 — 앞쪽이 남친 말뿐이어도 멈추지 않게
+  return p.slice(Math.max(0, first - 4), Math.max(0, first - 4) + MAX_LINES);
 }
 
 export function buildReflectMessages(pending: Msg[], store: MemoryStore, lang: Lang, type: MbtiType, name: string): ChatMsg[] {
