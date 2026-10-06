@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
 import { t, type Lang } from '../i18n';
-import { deleteEmbed, deleteModel, deleteVision, downloadModel, embedReady, gpuFriendly, importEmbedFromDevice, importModelFromDevice, importVisionFromDevice, MODEL, modelFileName, modelStatus, visionReady, type ModelStatus } from '../model';
+import { deleteEmbed, deleteModel, downloadModel, embedReady, gpuFriendly, importEmbedFromDevice, importModelFromDevice, MODEL, modelFileName, modelStatus, type ModelStatus } from '../model';
 import { gpuEnabled, setGpu, stats, unloadEmbed, unloadLlm } from '../llm';
 import { exportDiagnostics } from '../diagnostics';
 
@@ -13,7 +13,6 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [embed, setEmbed] = useState(false);
-  const [vision, setVision] = useState(false); // 사진 이해 파일(mmproj)
   const [gpu, setGpuState] = useState(gpuEnabled());
   const [file, setFile] = useState(MODEL.file);
 
@@ -26,7 +25,6 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
 
   useEffect(() => {
     embedReady().then(setEmbed);
-    visionReady().then(setVision);
     modelFileName().then(setFile);
     modelStatus().then((s) => {
       setStatus(s);
@@ -107,22 +105,6 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
               await unloadEmbed();
               if (embed) await deleteEmbed();
               else await importEmbedFromDevice();
-            })
-          }
-        />
-      )}
-      <Text style={styles.sub}>{`${t(lang, 'visionModel')}: ${t(lang, vision ? 'visionOn' : 'visionOff')}`}</Text>
-      {!busy && (
-        <Btn
-          label={t(lang, vision ? 'deleteModel' : 'importFile')}
-          danger={vision}
-          onPress={() =>
-            run(async () => {
-              if (vision) {
-                await unloadLlm(); // 사진 이해가 붙은 컨텍스트를 내리고 삭제
-                await deleteVision();
-              } else await importVisionFromDevice();
-              setVision(await visionReady());
             })
           }
         />

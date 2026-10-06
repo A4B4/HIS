@@ -112,27 +112,6 @@ export async function importEmbedFromDevice(): Promise<boolean> {
 export async function deleteEmbed() {
   await FileSystem.deleteAsync(embedPath(), { idempotent: true });
 }
-
-// 사진 이해(비전) 파일 (선택): Gemma 4 E4B용 mmproj — 권장 ggml-org/gemma-4-E4B-it-GGUF 의 mmproj-gemma-4-E4B-it-Q8_0.gguf(534MB)
-// 있으면 그녀가 보낸 사진을 실제로 보고 답함, 없으면 사진 내용을 지어내지 않고 무슨 사진인지 물음 (llm.ts)
-export const VISION_MIN_BYTES = 100_000_000;
-export const visionPath = () => `${dir()}vision.gguf`;
-export async function visionReady(): Promise<boolean> {
-  const info = await FileSystem.getInfoAsync(visionPath());
-  return info.exists && info.size >= VISION_MIN_BYTES;
-}
-export async function importVisionFromDevice(): Promise<boolean> {
-  const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false, type: '*/*' });
-  if (r.canceled || !r.assets?.[0] || !r.assets[0].name.toLowerCase().endsWith('.gguf')) return false;
-  await ensureDir();
-  await FileSystem.deleteAsync(visionPath(), { idempotent: true });
-  await FileSystem.copyAsync({ from: r.assets[0].uri, to: visionPath() });
-  return visionReady();
-}
-export async function deleteVision() {
-  await FileSystem.deleteAsync(visionPath(), { idempotent: true });
-}
-
 export async function deleteModel() {
   await pauseDownload();
   await AsyncStorage.removeItem(RESUME_KEY);

@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import prompts from './prompts.json';
 import { getPerf, stats } from './llm';
-import { MODEL, modelStatus, embedReady, modelFileName, visionReady } from './model';
+import { MODEL, modelStatus, embedReady, modelFileName } from './model';
 import { loadTrace } from './trace';
 import { loadLessons, loadMsgs, loadSettings } from './storage';
 import { loadMemory } from './memory/store';
@@ -24,8 +24,7 @@ export async function exportDiagnostics(): Promise<void> {
     trace: await loadTrace(),
     memory: { items: mem.items.length, open: mem.items.filter((m) => m.kind === 'thread' && m.open).length, list: mem.items.map((m) => `${m.kind}:${m.key} — ${m.text}`) },
     lessons: await loadLessons(), // 자기 교정 기억 (그녀가 불만을 보인 종류·횟수)
-    vision: await visionReady(),
-    chat: msgs.slice(-150).map((m) => ({ t: new Date(m.ts).toISOString(), s: m.sender, text: m.text, ...(m.image ? { image: true } : {}), ...(m.liked ? { liked: true } : {}), ...(m.proactive ? { proactive: true } : {}) })),
+    chat: msgs.slice(-150).map((m) => ({ t: new Date(m.ts).toISOString(), s: m.sender, text: m.text, ...(m.liked ? { liked: true } : {}), ...(m.proactive ? { proactive: true } : {}) })),
   };
   const d = new Date();
   const path = `${FileSystem.cacheDirectory}HIS-diag-${d.getMonth() + 1}${String(d.getDate()).padStart(2, '0')}-${d.getHours()}${String(d.getMinutes()).padStart(2, '0')}.json`;

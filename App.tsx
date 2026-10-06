@@ -66,7 +66,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
     registerReflectTask();
   }, [loaded, engine, lang, settings.type]);
 
-  const { msgs, typing, send, clear, toggleLike, compose, sendPhoto } = useChat({
+  const { msgs, typing, send, clear, toggleLike, compose } = useChat({
     ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview,
     userName: settings.userName, askedName: settings.askedName, patch,
   });
@@ -84,7 +84,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
       off();
     };
   }, []);
-  const noticeKey = phase === 'warming' ? 'noticeWarm' : phase === 'loading' ? 'noticeLoad' : phase === 'seeing' ? 'noticeSee' : llmSupported() && modelChecked && model !== 'ready' ? 'noticeNoModel' : null;
+  const noticeKey = phase === 'warming' ? 'noticeWarm' : phase === 'loading' ? 'noticeLoad' : llmSupported() && modelChecked && model !== 'ready' ? 'noticeNoModel' : null;
 
   // 이모티콘 입력판 앞쪽: 그녀가 최근에 자주 쓴 이모지
   const frequent = useMemo(() => {
@@ -141,7 +141,6 @@ function Main({ onRestored }: { onRestored: () => void }) {
               send(text);
             }}
             onTyping={compose}
-            onPhoto={sendPhoto}
             frequent={frequent}
           />
         </KeyboardAvoidingView>

@@ -525,11 +525,6 @@
     "en": "[How to respond for each need]",
     "ja": "[欲求ごとの対応]"
   },
-  "photo_unseen": {
-    "ko": "[그녀가 사진을 보냈지만 너는 이 사진을 볼 수 없다. 사진 내용을 지어내지 말고, 사진 보내 줘서 반갑다는 마음과 함께 무슨 사진인지 다정하게 물어본다.]",
-    "en": "[She sent a photo, but you can't see it. Don't make up what's in it; say you're happy she shared it and warmly ask what it is.]",
-    "ja": "[彼女が写真を送ったが、君はその写真を見られない。内容を作り上げず、送ってくれて嬉しい気持ちと一緒に、何の写真か優しく聞く。]"
-  },
   "call_name": {
     "ko": "- 이번 답장은 \"{voc}\" 하고 다정하게 부르며 시작한다.",
     "en": "- Start this reply by warmly calling her \"{name}\".",

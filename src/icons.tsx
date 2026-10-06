@@ -8,14 +8,6 @@ export const SendIcon = ({ size = 22, color = '#fff' }: P) => (
   </Svg>
 );
 
-export const PhotoIcon = ({ size = 22, color = '#9A8FA6' }: P) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11z" stroke={color} strokeWidth={1.8} />
-    <Circle cx={9} cy={9.5} r={1.7} fill={color} />
-    <Path d="M5 17l4.5-4.5 3 3 2.5-2.5L19.5 17" stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
-  </Svg>
-);
-
 export const SmileIcon = ({ size = 22, color = '#9A8FA6' }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={12} cy={12} r={8.5} stroke={color} strokeWidth={1.8} />

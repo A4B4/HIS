@@ -17,7 +17,6 @@ import { askName, extractCallName, failLine, firstTalk, setPersonalShots, type M
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
 import { loadFavorites, loadLessons, loadMood, loadMsgs, loadRelationship, saveFavorites, saveLessons, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
 import { learn, type Lessons } from '../lessons';
-import { clearPhotos, pickPhoto } from '../photos';
 import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
@@ -402,7 +401,6 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     saveRelationship({ since: null, celebrated: [] });
     lessons.current = {};
     saveLessons({});
-    clearPhotos().catch(() => {});
   };
 
   // 그녀가 입력 중이면 '입력 중…'을 숨김. 단 답장을 준비 중이면 한 번 이어 치는 동안 1~2초만 잠깐 보였다 사라짐
@@ -422,15 +420,5 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     hideUnlessPeek();
   };
 
-  // 사진 보내기: 기기에서 고른 사진을 앱 폴더로 복사해 말풍선으로 → 답장 (비전 파일이 있으면 실제로 보고 답함)
-  const sendPhoto = async () => {
-    const id = uid();
-    const path = await pickPhoto(id).catch(() => null);
-    if (!path) return;
-    push({ id, sender: 'me', text: '', image: path, ts: Date.now() });
-    lastKey.current = 0;
-    respond();
-  };
-
-  return { msgs, typing, send, clear, toggleLike, compose, sendPhoto };
+  return { msgs, typing, send, clear, toggleLike, compose };
 }

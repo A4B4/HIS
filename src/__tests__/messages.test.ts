@@ -10,7 +10,7 @@ test('system + few-shot first, consecutive bubbles merged, leading assistant dro
   const history = [m('bf', '잘 잤어?', 0), m('bf', '오늘도 화이팅', 1), m('me', '응 잘 잤어', 2), m('bf', '다행이다', 3), m('bf', '밥은?', 4), m('me', '아직', 5)];
   const out = buildMessages(history, 'ko', 'ENFJ', '하준');
   assert.equal(out[0].role, 'system');
-  assert.match(out[0].content as string, /이름: 하준/);
+  assert.match(out[0].content, /이름: 하준/);
   assert.equal(out[1].role, 'user'); // few-shot 시작
   const turns = out.slice(7); // system + 3쌍
   assert.deepEqual(turns, [

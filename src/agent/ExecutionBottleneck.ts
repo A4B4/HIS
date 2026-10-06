@@ -57,9 +57,7 @@ export async function runTurn(
   // 대화 공백: 지난 대화와 3시간+ 떨어졌으면 옛 화제를 잇지 말고 지금 말에 답하게 (진단 8차: 아침 "일어났니"에 전날 밤 찜질 얘기)
   const gapH = i > 0 && i < history.length ? (history[i].ts - history[i - 1].ts) / 3_600_000 : 0;
   const gapHint = gapH >= 3 ? [`${Math.floor(gapH)} hours passed since your last talk: reply to what she says now, don't continue the old topic`] : [];
-  const photo = history.slice(i).some((m) => m.sender === 'me' && m.image); // 그녀가 방금 사진을 보냄
-  const photoHint = photo ? ['she just sent you a photo: react to what is actually in it, specifically and warmly'] : [];
-  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), [...gapHint, ...photoHint, ...lessonHints(lessons, now.getTime())]);
+  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), [...gapHint, ...lessonHints(lessons, now.getTime())]);
   // 직전에 물었음 — "질문 많아"를 2번+ 들었으면 최근 말풍선 6개 중 질문이 있어도 (이번엔 묻지 않고 들어 주기)
   const askedRecently = !!flow.asked || (strictQuestions(lessons, now.getTime()) && recentBf.slice(-6).some((t) => /[?？]/.test(t)));
   // 그녀가 자기에 대해 물으면 기억은 예산과 무관하게 꼭 넣음 (빠지면 막연한 답 → "회피하시남")

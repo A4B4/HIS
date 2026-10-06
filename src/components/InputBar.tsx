@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radius } from '../theme';
-import { PhotoIcon, SendIcon, SmileIcon } from '../icons';
+import { SendIcon, SmileIcon } from '../icons';
 
 // 이모티콘 입력판: 그녀가 자주 쓰는 이모지(앞) + 기본 이모지 + 문자 이모티콘. 누르면 입력창 끝에 붙음
 // 이모지 모양은 폰 글꼴(삼성 폰이면 삼성 이모지)로 보임. 삼성 키보드의 이모지·이모티콘도 그대로 쓸 수 있음
@@ -12,11 +12,10 @@ interface Props {
   placeholder: string;
   onSend: (text: string) => void;
   onTyping?: () => void;
-  onPhoto?: () => void; // 사진 보내기
   frequent?: string[]; // 그녀가 자주 쓰는 이모지
 }
 
-export function InputBar({ placeholder, onSend, onTyping, onPhoto, frequent = [] }: Props) {
+export function InputBar({ placeholder, onSend, onTyping, frequent = [] }: Props) {
   const [text, setText] = useState('');
   const [panel, setPanel] = useState(false);
   const submit = () => {
@@ -46,11 +45,6 @@ export function InputBar({ placeholder, onSend, onTyping, onPhoto, frequent = []
         </ScrollView>
       )}
       <View style={styles.bar}>
-        {onPhoto && (
-          <Pressable onPress={onPhoto} style={styles.tool} accessibilityLabel="photo" hitSlop={6}>
-            <PhotoIcon />
-          </Pressable>
-        )}
         <Pressable onPress={() => setPanel((p) => !p)} style={styles.tool} accessibilityLabel="emoticons" hitSlop={6}>
           <SmileIcon color={panel ? colors.accent : undefined} />
         </Pressable>

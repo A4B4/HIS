@@ -380,25 +380,6 @@ test('self-correction memory: her complaints become hints and stricter question 
   assert.equal(t.text, '산책 좋다 ㅎㅎ');
 });
 
-test('photos: the latest photo goes to the model as an image, older ones as "[사진]"; no vision → ask, never invent', async () => {
-  const { buildMessages } = await import('../messages');
-  const h: Msg[] = [
-    { id: '1', sender: 'me', text: '', image: 'file:///p/1.jpg', ts: 1 },
-    { id: '2', sender: 'bf', text: '와 예쁘다', ts: 2 },
-    { id: '3', sender: 'me', text: '오늘 찍은 거', image: 'file:///p/3.jpg', ts: 3 },
-  ];
-  const out = buildMessages(h, 'ko', 'ENFJ', '하준');
-  const last = out.at(-1)!;
-  assert.ok(Array.isArray(last.content));
-  const parts = last.content as { type: string; text?: string; image_url?: { url: string } }[];
-  assert.equal(parts[1].image_url!.url, 'file:///p/3.jpg');
-  assert.match(parts[0].text!, /\[사진\] 오늘 찍은 거/);
-  assert.equal(out.at(-3)!.content, '[사진]'); // 지난 사진은 글자로만
-  assert.equal(typeof buildMessages(h.slice(0, 2), 'ko', 'ENFJ', '하준').at(-1)!.content, 'string'); // 마지막이 남친이면 이미지 없음
-  const prompts = (await import('../prompts.json')).default as { photo_unseen: Record<string, string> };
-  assert.match(prompts.photo_unseen.ko, /지어내지 말고/);
-});
-
 test('about her: "난 어떤 사람 같니?" recalls what he knows even without shared words, always in the note', async () => {
   const { ABOUT_HER, recallAboutHer, recallMemories, emptyStore } = await import('../memory/logic');
   const now = 1_000_000_000_000;
