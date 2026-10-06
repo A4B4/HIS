@@ -92,6 +92,18 @@ export function dropAdvice(reply: string, userText: string): string {
   return kept.length ? kept.join('\n') : reply;
 }
 
+export const sentenceList = (t: string) => sentences(t);
+
+// 상투적인 위로 반복 차단: 최근 남친 말풍선에 이미 쓴 상투 표현이 또 나오면 그 문장을 뺌
+// (진단 8차: 출근·야근·나른함에 "푹 쉬어"·"무리하지 마" 6번, 자책 안 했는데 "자책하지 않아도 돼")
+const STOCK = /푹\s?쉬|무리하지|힘내|얼른 나아|자책하지|당연한 것 같아|당연해|소중하게|take it easy|get some rest|don'?t push yourself|ゆっくり休|無理しないで/gi;
+export function dropStockRepeats(reply: string, recentBf: string[]): string {
+  const used = new Set((recentBf.slice(-6).join(' ').match(STOCK) ?? []).map((x) => x.replace(/\s/g, '').toLowerCase()));
+  if (!used.size) return reply;
+  const kept = sentences(reply).filter((x) => !(x.match(STOCK) ?? []).some((p) => used.has(p.replace(/\s/g, '').toLowerCase())));
+  return kept.some((x) => /[\p{L}\p{N}]/u.test(x)) ? kept.join('\n') : reply;
+}
+
 // 질문 금지 턴(들어 주기·마무리·답이 짧아짐)인데 모델이 또 물으면 코드로 뺌 — 지침만으로는 안 지켜짐 (진단 7차: listen인데 "혹시 오늘 뭐 먹고 싶었던 거 있어?")
 const QEND = /[?？][\s\p{Extended_Pictographic}‍️ㅎㅋ~]*$/u;
 export function dropQuestions(reply: string): string {

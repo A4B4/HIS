@@ -64,7 +64,7 @@ export function ruleMove(s: Strategy): Move {
 
 // 모델에게 주는 판단 블록: 상황 지침(의도·논란·화제 전환) + 규칙 단서 + "판단 한 줄 먼저". 욕구 대응표는 system(캐시)에 있음
 // 위기·거리두기·논란은 규칙이 고정(안전) → 그 욕구 지침을 그대로 넣음
-export function selfPlanNote(s: Strategy, m: Momentum, flow: TopicFlow, lang: Lang, ruleConfident: boolean): string {
+export function selfPlanNote(s: Strategy, m: Momentum, flow: TopicFlow, lang: Lang, ruleConfident: boolean, extra: string[] = []): string {
   const forced = s.stance === 'crisis' || s.stance === 'space' || !!m.sensitive;
   const keys = s.directives.filter((k) => !MOVE_KEYS.includes(k));
   const hints = [
@@ -75,6 +75,7 @@ export function selfPlanNote(s: Strategy, m: Momentum, flow: TopicFlow, lang: La
     flow.invite && 'she wants you to ask',
     flow.waning && 'her replies got short',
     m.carry && 'she was upset just before (see note above)',
+    ...extra,
   ].filter(Boolean);
   const plan = prompts.plan_instruction.replace('{needs}', prompts.need_order.join('|')).replace('{hints}', hints.join('; '));
   return block(forced ? s.stance : null, keys, lang, m.carry ?? flow.anchor, plan); // anchor: 화제 전환 챙기기 / 논란 후 복귀할 화제

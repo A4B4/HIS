@@ -3,7 +3,7 @@
 // 반환값의 momentum은 타이핑 호흡·감정 기록, plan은 맥락 예산 사용량(설정 화면 표시).
 import type { Engine } from '../engine';
 import prompts from '../prompts.json';
-import { dropAdvice, dropQuestions, dropRepeatProbe, dropRepeats, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
+import { dropAdvice, dropQuestions, dropRepeatProbe, dropRepeats, dropStockRepeats, sentenceList, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import { callNameLine, type MbtiType } from '../persona';
@@ -51,12 +51,17 @@ export async function runTurn(
   const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
   // 지금 시각 (진단 6차: 저녁 8시에 "혹시 아침 일찍 가려고?") + 한동안 이름을 안 불렀으면 이번에 부르기
   const clock = `${NOW_LABEL[lang]} ${prompts.weekdays[lang][now.getDay()]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum));
+  // 대화 공백: 지난 대화와 3시간+ 떨어졌으면 옛 화제를 잇지 말고 지금 말에 답하게 (진단 8차: 아침 "일어났니"에 전날 밤 찜질 얘기)
+  const gapH = i > 0 && i < history.length ? (history[i].ts - history[i - 1].ts) / 3_600_000 : 0;
+  const gapHint = gapH >= 3 ? [`${Math.floor(gapH)} hours passed since your last talk: reply to what she says now, don't continue the old topic`] : [];
+  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), gapHint);
   const mandatory = [note, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
   const plan = planContext(mandatory, cands, lang, perf, freshHistoryTokens(history, lang));
   // 모델의 할 일 → 최종 할 일: 자러 가면 마무리 고정, 직전에 물었으면 이번엔 묻지 않음(취조 방지, "궁금해?"면 예외)
   const finalMove = (m: Move | undefined): Move => {
     if (flow.closing) return 'wrapup';
+    // 그녀가 물었으면 답하기 고정 — 모델이 단서를 받고도 '묻기'를 고름 (진단 8차: "난 어떤 사람 같니?" 2번 회피 → "왜 답변 회피하시남")
+    if (flow.question && !flow.invite) return 'answer';
     const mv = m ?? ruleMove(rulesStrategy);
     return mv === 'ask' && flow.asked && !flow.invite ? 'listen' : mv;
   };
@@ -71,7 +76,8 @@ export async function runTurn(
         const p = readPlan(soFar);
         if (!p) return; // 판단 줄을 아직 쓰는 중
         const s = firstSentence(p.body);
-        if (s && sentenceOk(s, evidence, recentBf, lang) && !(silent(finalMove(p.move)) && /[?？]/.test(s))) {
+        const mv = finalMove(p.move);
+        if (s && sentenceOk(s, evidence, recentBf, lang) && !((silent(mv) || mv === 'answer') && /[?？]/.test(s))) {
           streamed = s;
           onFirst(s);
         }
@@ -92,8 +98,10 @@ export async function runTurn(
   // 그녀 말을 그대로 따라 하는 문장도 뺌 (진단 6차: "달리고있음 / 아무 생각이 나지않아" → 남친이 같은 두 줄을 그대로 보냄)
   const recentHer = history.slice(-6).filter((m) => m.sender === 'me').map((m) => m.text);
   const cleaned = dropRepeatProbe(dropRepeats(finalizeReply(userText, raw, lang, evidence), [...recentBf, ...recentHer]), recentBf);
-  const advised = heavy ? dropAdvice(cleaned, userText) : cleaned; // 힘든 얘기엔 묻지 않은 조언 빼기
-  const text = noQuestion ? dropQuestions(advised) : advised;
+  const advised = dropStockRepeats(heavy ? dropAdvice(cleaned, userText) : cleaned, recentBf); // 힘든 얘기엔 묻지 않은 조언 빼기 + 상투 위로 반복 빼기
+  // 답하기인데 첫 문장부터 되물으면(회피) 질문을 빼고 답만 — 답이 없으면 그대로
+  const dodging = move === 'answer' && /[?？]/.test(sentenceList(advised)[0] ?? '');
+  const text = noQuestion || dodging ? dropQuestions(advised) : advised;
   if (!text.trim() && !streamed) throw new Error('empty reply');
   if (looksGarbled(text, lang)) throw new Error('garbled reply'); // 깨진 출력은 보내지 않음 → 호출부가 다시 시도 // 실기기: 빈 말풍선 → 호출부가 다시 시도
   return { text, momentum: decided, strategy, plan, streamed };

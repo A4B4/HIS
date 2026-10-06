@@ -328,3 +328,29 @@ test('v10 self-judgment: model writes PLAN first, code reads it, enforces it, an
   assert.equal(f.t.strategy.stance, 'reassurance');
   assert.notEqual(f.t.momentum.source, 'self');
 });
+
+test('diag 8: her question forces answer (no dodging), stock comfort not repeated, long gap noticed', async () => {
+  const { dropStockRepeats } = await import('../guard');
+  const { topicFlow } = await import('../agent/TopicTracker');
+  const notes: string[] = [];
+  const run = async (out: string, text: string, history: Msg[] = []) => {
+    const fake: Engine = { reply: async (_h, _l, _t, note) => (notes.push(note ?? ''), out) };
+    const h: Msg[] = [...history, { id: 'u', sender: 'me', text, ts: history.length ? history[history.length - 1].ts + 60_000 : 9 }];
+    return runTurn(fake, h, text, 'ko', 'ENFJ', new Date('2026-10-07T19:00:00'), false, [], DEFAULT_PERF);
+  };
+  // 실제 회피: "난 어떤 사람 같니?" → 모델이 ask를 골라 되물음 → answer로 고정, 첫 문장이 질문이면 질문 빼고 답만
+  const a = await run('PLAN: need=connect move=ask\n지금은 네 마음이 어떤지 궁금해 🤔 혹시 그 나무 보면서 무슨 생각 들었어?\n넌 작은 것도 섬세하게 보는 사람 같아 🥰', '난 어떤 사람 같니?');
+  assert.equal(a.strategy.move, 'answer');
+  assert.equal(a.text, '넌 작은 것도 섬세하게 보는 사람 같아 🥰');
+  for (const t of ['남치니는 뭐할거닝', '와 그라노', '왜 답변 회피하시남']) assert.equal(topicFlow([{ id: '1', sender: 'me', text: t, ts: 1 }], t).question, true, t);
+  // 상투 위로 반복: 직전에 "푹 쉬어"를 했으면 또 하지 않음
+  assert.equal(dropStockRepeats('따갑다니 얼마나 힘들까 ㅠㅠ\n푹 쉬는 게 제일 중요해 🥰', ['다래끼라니 불편하겠다', '무리하지 말고 푹 쉬어 😊']), '따갑다니 얼마나 힘들까 ㅠㅠ');
+  assert.equal(dropStockRepeats('푹 쉬어 😊', []), '푹 쉬어 😊');
+  // 3시간+ 공백이면 옛 화제를 잇지 말라는 단서
+  await run('PLAN: need=connect move=answer\n응 일어났어 ㅎㅎ', '일어났니', [{ id: 'b', sender: 'bf', text: '찜질하고 푹 자', ts: 0 }, { id: 'c', sender: 'me', text: '잘게', ts: 1000 }]);
+  assert.doesNotMatch(notes.at(-1)!, /hours passed/);
+  const late: Msg[] = [{ id: 'b', sender: 'bf', text: '찜질하고 푹 자', ts: 0 }];
+  const fake: Engine = { reply: async (_h, _l, _t, note) => (notes.push(note ?? ''), 'PLAN: need=connect move=answer\n응 잘 잤어 ㅎㅎ') };
+  await runTurn(fake, [...late, { id: 'u', sender: 'me', text: '일어났니', ts: 9 * 3_600_000 }], '일어났니', 'ko', 'ENFJ', new Date('2026-10-07T07:24:00'), false, [], DEFAULT_PERF);
+  assert.match(notes.at(-1)!, /9 hours passed/);
+});

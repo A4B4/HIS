@@ -20,15 +20,8 @@ def need_table(lang):
 
 
 def plan_block(hints):
-    return (
-        "[Before replying — this block is not from her]\n"
-        "First write ONE line exactly like: PLAN: need=<need> move=<move>\n"
-        f"need = what she wants from you most right now: {'|'.join(NEEDS)}\n"
-        "move = answer (she asked you something: answer it first) | listen (no question: take in her feeling, say how you feel) | "
-        "ask (one curious question about a detail she just said) | wrapup (she is going to sleep or leaving: warm goodbye, no question)\n"
-        f"Hints from quick rules (may be wrong): {hints}\n"
-        "Then, on the next line, write your reply to her. She never sees the PLAN line."
-    )
+    # 앱과 같은 지시문 (src/prompts.json plan_instruction)
+    return "[Before replying — this block is not from her]\n" + PROMPTS["plan_instruction"].replace("{needs}", "|".join(NEEDS)).replace("{hints}", hints)
 
 
 def main():
