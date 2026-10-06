@@ -198,6 +198,9 @@ export function looksGarbled(text: string, lang: Lang): boolean {
   if (letters.length < 4) return false;
   const ratio = (re: RegExp) => letters.filter((c) => re.test(c)).length / letters.length;
   if (letters.filter((c) => !OK_SCRIPT.test(c)).length / letters.length > 0.05) return true; // 우리 3개 언어에 없는 문자
+  // 한글만으로 된 무너진 출력 (진단 1006-1725: "혹할살살세살살살기로상니자물으고지다녀…", "아니ᄒ으서라") —
+  // 조합용 자모(키보드로 칠 수 없음) 또는 띄어쓰기 없는 24음절+ 덩어리
+  if (/[ᄀ-ᇿ]/.test(text) || /[가-힣]{24,}/.test(text)) return true;
   if (lang === 'ko') return ratio(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u) > 0.3;
   if (lang === 'ja') return ratio(/\p{Script=Hangul}/u) > 0.2;
   return ratio(/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u) > 0.2;

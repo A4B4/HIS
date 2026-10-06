@@ -128,6 +128,10 @@ export async function loadLlm(): Promise<LlamaContext> {
       use_mmap: true,
       use_mlock: false,
       n_gpu_layers: gpuOn ? 99 : 0,
+      // Gemma 4는 512토큰 슬라이딩 윈도 층이 있어, 기본(작은 SWA 캐시)이면 앞부분이 바뀐 프롬프트(이름 변경·대화 창 이동)를 재사용할 때
+      // 윈도 안 위치가 이미 지워져 있음 — llama.rn 단일 생성 경로는 이걸 검사 안 함(rn-completion.cpp TODO "unguarded").
+      // 진단 1006-1725: 이름이 바뀐 두 턴 모두 한글 범벅 출력 → 전체 크기 SWA 캐시로 재사용을 항상 정확하게 (+180MB, PC 측정)
+      swa_full: true,
       // OpenCL에서 세션(KV) 저장·불러오기를 쓰려면 필요 (llama.rn README)
       ...(gpuOn ? { kv_unified: true, flash_attn_type: 'off' } : {}),
     });
@@ -234,7 +238,7 @@ async function warmContext(c: LlamaContext, lang: Lang, type: MbtiType, name: st
 async function warmInner(c: LlamaContext, lang: Lang, type: MbtiType, name: string) {
   const t0 = Date.now();
   const { BuildInfo } = await import('llama.rn');
-  const path = sessionPath(`${gpuOn ? 'gpu' : 'cpu'}-${N_CTX}-${BuildInfo.number}`);
+  const path = sessionPath(`${gpuOn ? 'gpu' : 'cpu'}-${N_CTX}-swa-${BuildInfo.number}`); // swa = 전체 SWA 캐시 (작은 캐시 시절 파일과 구분)
   await quiet(() => dropSession(path)); // 다른 설정의 옛 캐시 파일 정리
   await quiet(() => c.loadSession(path)); // 없거나 프롬프트가 바뀌었으면 무시 (앞부분 불일치 → 자동 재계산)
   await c.completion({ messages: buildMessages([], lang, type, name, '…'), n_predict: 1, stop: STOP, enable_thinking: false });

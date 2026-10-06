@@ -163,6 +163,10 @@ test('garbled output detection (real GPU+Q4_K_M output 2026-10-05)', async () =>
   assert.equal(looksGarbled('今日はほんとにお疲れさま。ゆっくり休んでね', 'ja'), false);
   assert.equal(looksGarbled("You did so well today. Let's rest, okay?", 'en'), false);
   assert.equal(looksGarbled('今日は 오늘 那麼 非常に 何', 'ko'), true); // 한국어 답장에 한자·가나 범벅
+  // 한글만으로 무너진 출력 (진단 1006-1725, CPU)
+  assert.equal(looksGarbled('베입아, 쪼고상한해자이다 혹할살살세살살살기로상니자물으고지다녀고자녀이녀이녀고녀녀고니녀다녀이다', 'ko'), true);
+  assert.equal(looksGarbled('혹로사금사하살살하다 아니ᄒ으서라위세시다하다', 'ko'), true);
+  assert.equal(looksGarbled('아진짜너무피곤해서오늘은일찍자고싶다 ㅠㅠ', 'ko'), false); // 그녀의 붙여 쓴 말은 정상
 });
 
 test('off-persona (assistant mode) detection — real broken-KV output 2026-10-05 diag 4', async () => {

@@ -77,8 +77,9 @@ export const askName: Record<Lang, string[]> = {
 };
 
 // 이름 묻기에 대한 답 → 부를 이름. 못 꺼내면 null (그녀가 다른 얘기를 하면 묻지 않고 넘어감 — 설정에서 입력 가능)
-const NOT_NAME = /^(아무거나|몰라|글쎄|비밀|왜|싫어|안\s?알려|whatever|anything|idk|why|secret|no|なんでも|秘密|なんで|やだ)$/i;
+const NOT_NAME = /^(아무거나|몰라|글쎄|비밀|왜|싫어|안\s?알려|안녕|ㅎㅇ|whatever|anything|idk|why|secret|no|hi|hello|hey|なんでも|秘密|なんで|やだ|こんにちは)$/i;
 export function extractCallName(text: string): string | null {
+  if (/[?？]/.test(text)) return null; // 되묻는 말은 이름 아님
   const t = text
     .trim()
     .replace(/[\s.!?~…。！？、,ㅋㅎㅠㅜ^♡❤️😊]+$/u, '')

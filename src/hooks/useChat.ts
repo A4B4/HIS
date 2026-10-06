@@ -218,7 +218,8 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         // 지각 → 판단 → 실행 (src/agent)
         // 캘린더의 오늘·내일 일정 → 남친이 알고 챙김 (전날 응원·당일 안부)
         const agenda = agendaLine({ notes: await loadCalendar(), followups: await listFollowups(), memories: [], mood: [], since: null }, t0, l, (f) => eventName(f, l));
-        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf(), onFirst, lessons.current, agenda);
+        // 별도 LLM 판단 호출 없음(aiSense false): v10은 답장 첫 줄 PLAN으로 스스로 판단 — 진단 1006-1725: 판단 1회 66초(대기·로드 포함)
+        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), false, context, getPerf(), onFirst, lessons.current, agenda);
         // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)
         const text = await turn()
           .catch(async (e) => {
@@ -358,14 +359,14 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
   const send = (text: string) => {
     const t = text.trim();
     if (!t) return;
-    // 이름 묻기에 대한 답이면 부를 이름으로 저장 → 이 답장부터 이름으로 부름 (system 프롬프트, useSettings)
-    const lastBf = [...msgsRef.current].reverse().find((m) => m.sender === 'bf');
-    if (!opts.current.userName.trim() && lastBf && Object.values(askName).some((q) => q[q.length - 1] === lastBf.text)) {
+    // 이름 묻기 바로 다음 말이면 부를 이름으로 저장 → 이 답장부터 이름으로 부름 (system 프롬프트, useSettings)
+    // 바로 다음만: 진단 1006-1725 — "❤️" 뒤에 보낸 "이제 일어났으려나?"가 이름으로 저장됨
+    const prev = msgsRef.current[msgsRef.current.length - 1];
+    if (!opts.current.userName.trim() && prev?.sender === 'bf' && Object.values(askName).some((q) => q[q.length - 1] === prev.text)) {
       const n = extractCallName(t);
       if (n) opts.current.patch({ userName: n });
     }
     // 직전이 남친 답장이면 그 답장에 대한 불만인지 보고 기억 (동문서답·회피·질문 과다… → 다음 판단 단서)
-    const prev = msgsRef.current[msgsRef.current.length - 1];
     if (prev?.sender === 'bf') {
       const next = learn(lessons.current, t, Date.now());
       if (next !== lessons.current) saveLessons((lessons.current = next));

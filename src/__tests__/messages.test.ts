@@ -63,6 +63,7 @@ test('her name: Korean call forms, extraction from her answer, system prompt', a
     ['난희', '난희'], ['내 이름은 민지야', '민지'], ['call me Jen please', 'Jen'], ["I'm Jenny", 'Jenny'], ['Imogen', 'Imogen'],
     ['ゆきって呼んで', 'ゆき'], ['ゆきちゃんでいいよ', 'ゆきちゃん'],
     ['아무거나', null], ['왜?', null], ['오늘 회사에서 진짜 짜증나는 일 있었어', null], ['ㅋㅋㅋ', null],
+    ['❤️', null], ['이제 일어났으려나?', null], ['안녕', null], // 진단 1006-1725: 질문·인사가 이름으로 저장됨
   ];
   for (const [input, want] of cases) assert.equal(extractCallName(input), want, input);
   // 질문 말풍선이 그대로 마지막 말풍선이어야 send()가 답을 알아봄
