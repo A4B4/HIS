@@ -21,7 +21,8 @@ export type Intent =
   | 'subtext' // 날카로운 단답·짜증
   | 'distance' // 분명한 거리 요청
   | 'self_blame' // 자책·인지 왜곡
-  | 'ask_about_him'; // 남친의 하루를 물음·따뜻한 말
+  | 'ask_about_him' // 남친의 하루를 물음·따뜻한 말
+  | 'correction'; // "아니야 그게 아니라" — 남친이 오해함
 
 export interface Momentum {
   mood: Mood; // 타이핑 호흡에도 사용
@@ -60,6 +61,7 @@ const RULES: [Intent, RegExp][] = [
   ['appearance', /살\s?찐|살쪘|못생|거울|뚱뚱|fat|ugly|mirror|太った|可愛くない|鏡/i],
   ['ask_about_him', /너는 오늘|너도 고생|오늘 하루 어땠어|넌 어땠어|how was your day|you must be tired|what about you|あなたも(お疲れ|大変)|今日どうだった/i],
   ['subtext', /^(됐어|몰라|아 몰라|짜증나|그냥|ㅇㅇ|응|whatever|fine\.?|forget it|もういい|別に|知らない)[.!~ ]*$|다 짜증나|everything'?s (just )?annoying|全部イライラ/i],
+  ['correction', /아니야|그게 아니라|아니고|그런 게 아니라|not that|that'?s not what|違う|そうじゃなくて|そうじゃない/i],
 ];
 
 const BASE_INTENSITY: Record<Mood, number> = { crisis: 1, heavy: 0.6, excited: 0.6, neutral: 0.3, light: 0.2 };
