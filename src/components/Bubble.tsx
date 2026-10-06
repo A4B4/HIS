@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../theme';
 import type { Msg } from '../logic';
 import { fmtTime, t, type Lang } from '../i18n';
@@ -13,6 +13,8 @@ function keepAll(text: string): string {
   if (Platform.OS !== 'android') return text;
   return text.replace(/[가-힣ㄱ-ㆎ]{2,}/g, (w) => w.split('').join(WJ));
 }
+
+const bigEmoji = (t: string) => /^(\p{Extended_Pictographic}(️|‍\p{Extended_Pictographic})*\s*){1,3}$/u.test(t.trim());
 
 interface Props {
   msg: Msg;
@@ -38,16 +40,29 @@ export const Bubble = memo(function Bubble({ msg, lang, first, showTime, onLongP
       <View style={styles.col}>
         <View style={[styles.line, me ? styles.lineMe : null]}>
           {me && meta}
-          <Pressable
-            disabled={me || !onLongPress}
-            onLongPress={() => onLongPress?.(msg.id)}
-            delayLongPress={350}
-            style={[styles.bubble, me ? styles.bMe : styles.bBf]}
-          >
-            <Text style={styles.text} lineBreakStrategyIOS="hangul-word">
-              {keepAll(msg.text)}
-            </Text>
-          </Pressable>
+          {msg.image ? (
+            // 그녀가 보낸 사진 (함께 쓴 말이 있으면 아래에)
+            <View style={styles.photoWrap}>
+              <Image source={{ uri: msg.image }} style={styles.photo} resizeMode="cover" />
+              {!!msg.text && <Text style={[styles.text, styles.caption]}>{keepAll(msg.text)}</Text>}
+            </View>
+          ) : bigEmoji(msg.text) ? (
+            // 이모지만 1~3개면 카톡처럼 말풍선 없이 크게
+            <Pressable disabled={me || !onLongPress} onLongPress={() => onLongPress?.(msg.id)} delayLongPress={350}>
+              <Text style={styles.big}>{msg.text}</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              disabled={me || !onLongPress}
+              onLongPress={() => onLongPress?.(msg.id)}
+              delayLongPress={350}
+              style={[styles.bubble, me ? styles.bMe : styles.bBf]}
+            >
+              <Text style={styles.text} lineBreakStrategyIOS="hangul-word">
+                {keepAll(msg.text)}
+              </Text>
+            </Pressable>
+          )}
           {!me && meta}
         </View>
       </View>
@@ -77,6 +92,10 @@ const styles = StyleSheet.create({
     color: colors.text,
     ...(Platform.OS === 'web' ? ({ wordBreak: 'keep-all', overflowWrap: 'anywhere' } as object) : null),
   },
+  photoWrap: { borderRadius: radius.bubble, overflow: 'hidden', backgroundColor: colors.bubbleMe, borderWidth: 1, borderColor: colors.bubbleMeBorder },
+  photo: { width: 200, height: 200 },
+  caption: { paddingHorizontal: 12, paddingVertical: 8 },
+  big: { fontSize: 44, lineHeight: 54 },
   meta: { marginHorizontal: 5, alignItems: 'flex-start' },
   metaMe: { alignItems: 'flex-end' },
   read: { fontSize: 10, color: colors.accent, fontWeight: '600' },

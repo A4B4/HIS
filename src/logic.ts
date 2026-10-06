@@ -9,6 +9,7 @@ export interface Msg {
   read?: boolean;
   liked?: boolean; // 그녀가 길게 눌러 ♡ 표시한 남친 답장
   proactive?: boolean; // 남친이 먼저 보낸 말(선톡·안부) — ♡ 예시에서 제외
+  image?: string; // 그녀가 보낸 사진 (앱 폴더 안 파일 경로, src/photos.ts) — text는 함께 쓴 말(없으면 '')
 }
 
 const MAX_BUBBLE = 70; // 이보다 긴 문장만 쉼표에서 나눔 (문장 중간을 띄어쓰기로 자르지 않음 — 실사용 "너처럼 꾸준히 / 하는 거 보면")

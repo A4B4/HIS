@@ -15,7 +15,9 @@ import { softEnd, splitIntoBubbles, timeSlot, unansweredText, type Msg } from '.
 import { planPacing, remainingThink } from '../pacing';
 import { askName, extractCallName, failLine, firstTalk, setPersonalShots, type MbtiType } from '../persona';
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
-import { loadFavorites, loadMood, loadMsgs, loadRelationship, saveFavorites, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
+import { loadFavorites, loadLessons, loadMood, loadMsgs, loadRelationship, saveFavorites, saveLessons, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
+import { learn, type Lessons } from '../lessons';
+import { clearPhotos, pickPhoto } from '../photos';
 import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
@@ -73,6 +75,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
   const restored = useRef(false); // 복원 전에는 저장하지 않음 (빈 목록이 기존 대화를 덮어쓰는 것 방지)
   const favs = useRef<Favorite[]>([]);
   const lastKey = useRef(0); // 입력창 마지막 키 입력 시각
+  const lessons = useRef<Lessons>({}); // 자기 교정 기억 (그녀가 불만을 보인 것)
   const composing = () => Date.now() - lastKey.current < COMPOSE_HOLD_MS; // 그녀가 지금 입력 중
   const peeked = useRef(false); // 이번 입력 동안 '입력 중…'을 이미 잠깐 보였음
   const peekUntil = useRef(0);
@@ -210,7 +213,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         // 맥락 후보(우선순위): 관련 기억 > 흐름 > 말투 → 실측 속도 예산 안에서 runTurn이 선택
         const context = contextCandidates(recallMemories(await loadMemory(), userText, t0, 3, sem), moodPattern(moodLogs, t0), styleNote(history, l), l);
         // 지각 → 판단 → 실행 (src/agent)
-        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf(), onFirst);
+        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf(), onFirst, lessons.current);
         // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)
         const text = await turn()
           .catch(async (e) => {
@@ -264,6 +267,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     if (!ready) return;
     loadMsgs().then(async (saved) => {
       favs.current = await loadFavorites();
+      lessons.current = await loadLessons();
       setPersonalShots(shotsByLang(favs.current));
       restored.current = true;
       commit(saved);
@@ -355,6 +359,12 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
       const n = extractCallName(t);
       if (n) opts.current.patch({ userName: n });
     }
+    // 직전이 남친 답장이면 그 답장에 대한 불만인지 보고 기억 (동문서답·회피·질문 과다… → 다음 판단 단서)
+    const prev = msgsRef.current[msgsRef.current.length - 1];
+    if (prev?.sender === 'bf') {
+      const next = learn(lessons.current, t, Date.now());
+      if (next !== lessons.current) saveLessons((lessons.current = next));
+    }
     push({ id: uid(), sender: 'me', text: t, ts: Date.now() });
     lastKey.current = 0; // 보냈으면 이 메시지 입력은 끝 — 다시 입력을 시작할 때만 기다림
     respond();
@@ -387,6 +397,9 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     saveMood([]);
     clearTrace();
     saveRelationship({ since: null, celebrated: [] });
+    lessons.current = {};
+    saveLessons({});
+    clearPhotos().catch(() => {});
   };
 
   // 그녀가 입력 중이면 '입력 중…'을 숨김. 단 답장을 준비 중이면 한 번 이어 치는 동안 1~2초만 잠깐 보였다 사라짐
@@ -406,5 +419,15 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     hideUnlessPeek();
   };
 
-  return { msgs, typing, send, clear, toggleLike, compose };
+  // 사진 보내기: 기기에서 고른 사진을 앱 폴더로 복사해 말풍선으로 → 답장 (비전 파일이 있으면 실제로 보고 답함)
+  const sendPhoto = async () => {
+    const id = uid();
+    const path = await pickPhoto(id).catch(() => null);
+    if (!path) return;
+    push({ id, sender: 'me', text: '', image: path, ts: Date.now() });
+    lastKey.current = 0;
+    respond();
+  };
+
+  return { msgs, typing, send, clear, toggleLike, compose, sendPhoto };
 }

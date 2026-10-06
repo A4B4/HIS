@@ -10,6 +10,7 @@ cd /d "%~dp0"
 title HIS preview install
 set "APK=%CD%\dist\his-preview.apk"
 set "MODEL=%CD%\audition\models\gemma-4-E4B-it-Q4_K_M.gguf"
+set "VISION=%CD%\audition\models\mmproj-gemma-4-E4B-it-Q8_0.gguf"
 set "EAS=npx --yes eas-cli@latest"
 if /i "%~1"=="install" goto :find_adb
 if /i "%~1"=="eas" goto :eas
@@ -107,12 +108,21 @@ if errorlevel 1 goto :no_device
 "%ADB%" install -r "%APK%"
 if errorlevel 1 goto :install_failed
 echo       Installed.
-if not exist "%MODEL%" goto :done
+if not exist "%MODEL%" goto :vision
 "%ADB%" shell ls /sdcard/Download/gemma-4-E4B-it-Q4_K_M.gguf >nul 2>nul
-if not errorlevel 1 goto :done
+if not errorlevel 1 goto :vision
 choice /c YN /m "Copy the 4.6GB model file to the phone Download folder now"
-if errorlevel 2 goto :done
+if errorlevel 2 goto :vision
 "%ADB%" push "%MODEL%" /sdcard/Download/
+if errorlevel 1 goto :fail
+:vision
+rem Optional photo-understanding file (mmproj): Settings - AI model - Photo understanding - import
+if not exist "%VISION%" goto :done
+"%ADB%" shell ls /sdcard/Download/mmproj-gemma-4-E4B-it-Q8_0.gguf >nul 2>nul
+if not errorlevel 1 goto :done
+choice /c YN /m "Copy the 534MB photo-understanding file to the phone Download folder now"
+if errorlevel 2 goto :done
+"%ADB%" push "%VISION%" /sdcard/Download/
 if errorlevel 1 goto :fail
 goto :done
 
@@ -177,5 +187,6 @@ exit /b 1
 :done
 echo.
 echo Done. Open HIS on the phone - Settings - AI model - Import from device file.
+echo Photo understanding: Settings - AI model - Photo understanding - Import, pick mmproj-gemma-4-E4B-it-Q8_0.gguf
 pause
 exit /b 0

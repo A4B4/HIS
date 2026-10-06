@@ -7,6 +7,7 @@ import { dropAdvice, dropQuestions, dropRepeatProbe, dropRepeats, dropStockRepea
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import { callNameLine, type MbtiType } from '../persona';
+import { lessonHints, strictQuestions, type Lessons } from '../lessons';
 import { NEEDS, sense, withInertia, type Momentum, type Need } from './MomentumSensor';
 import { judgeNeed, mergeJudgement, needsJudge } from './NeedJudge';
 import { MOVES, regulate, ruleMove, selfPlanNote, type Move, type Strategy } from './CognitiveRegulator';
@@ -35,6 +36,7 @@ export async function runTurn(
   context: string | Candidate[] = '', // 판단 블록 뒤 맥락 후보: 기억·흐름·말투 (ContextBudget.contextCandidates). 위기 때는 쓰지 않음
   perf: Perf = DEFAULT_PERF, // 기기 실측 속도 → 맥락 예산·판단 여부
   onFirst?: (sentence: string) => void, // 첫 문장이 완성되면 바로 (가드레일 통과 시)
+  lessons: Lessons = {}, // 자기 교정 기억: 그녀가 전에 불만을 보인 것 → 판단 단서 + 질문 박자
 ): Promise<Turn> {
   // 1) 인지
   let i = history.length;
@@ -54,7 +56,11 @@ export async function runTurn(
   // 대화 공백: 지난 대화와 3시간+ 떨어졌으면 옛 화제를 잇지 말고 지금 말에 답하게 (진단 8차: 아침 "일어났니"에 전날 밤 찜질 얘기)
   const gapH = i > 0 && i < history.length ? (history[i].ts - history[i - 1].ts) / 3_600_000 : 0;
   const gapHint = gapH >= 3 ? [`${Math.floor(gapH)} hours passed since your last talk: reply to what she says now, don't continue the old topic`] : [];
-  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), gapHint);
+  const photo = history.slice(i).some((m) => m.sender === 'me' && m.image); // 그녀가 방금 사진을 보냄
+  const photoHint = photo ? ['she just sent you a photo: react to what is actually in it, specifically and warmly'] : [];
+  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), [...gapHint, ...photoHint, ...lessonHints(lessons, now.getTime())]);
+  // 직전에 물었음 — "질문 많아"를 2번+ 들었으면 최근 말풍선 6개 중 질문이 있어도 (이번엔 묻지 않고 들어 주기)
+  const askedRecently = !!flow.asked || (strictQuestions(lessons, now.getTime()) && recentBf.slice(-6).some((t) => /[?？]/.test(t)));
   const mandatory = [note, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
   const plan = planContext(mandatory, cands, lang, perf, freshHistoryTokens(history, lang));
   // 모델의 할 일 → 최종 할 일: 자러 가면 마무리 고정, 직전에 물었으면 이번엔 묻지 않음(취조 방지, "궁금해?"면 예외)
@@ -63,10 +69,10 @@ export async function runTurn(
     // 그녀가 물었으면 답하기 고정 — 모델이 단서를 받고도 '묻기'를 고름 (진단 8차: "난 어떤 사람 같니?" 2번 회피 → "왜 답변 회피하시남")
     if (flow.question && !flow.invite) return 'answer';
     const mv = m ?? ruleMove(rulesStrategy);
-    return mv === 'ask' && flow.asked && !flow.invite ? 'listen' : mv;
+    return mv === 'ask' && askedRecently && !flow.invite ? 'listen' : mv;
   };
   // 스트리밍 첫 문장용(최종 판단 전): 마무리, 또는 들어 주기 + (규칙상 힘든 얘기·직전에 물음)이면 질문 문장은 먼저 안 보냄
-  const silent = (mv: Move) => mv === 'wrapup' || (mv === 'listen' && (!!flow.asked || ['comfort', 'reassurance', 'crisis'].includes(rulesStrategy.stance)));
+  const silent = (mv: Move) => mv === 'wrapup' || (mv === 'listen' && (askedRecently || ['comfort', 'reassurance', 'crisis'].includes(rulesStrategy.stance)));
   // 3) 행동 + 가드레일 (근거 = 그녀가 최근 한 말 + 기억)
   const evidence = [...history.slice(-8).filter((m) => m.sender === 'me').map((m) => m.text), userText, ...cands.map((c) => c.text)].join('\n');
   let streamed: string | undefined;
@@ -94,7 +100,7 @@ export async function runTurn(
   const raw = self.body;
   const heavy = need === 'comfort' || need === 'reassurance' || need === 'crisis';
   // 질문 삭제: 마무리, 또는 '들어 주기'인데 힘든 얘기이거나 직전에 물었을 때. 가벼운 일상에선 모델이 묻게 둠 (실험: listen 101/120로 쏠림 → 다 막으면 대화가 수동적)
-  const noQuestion = move === 'wrapup' || (move === 'listen' && (heavy || !!flow.asked));
+  const noQuestion = move === 'wrapup' || (move === 'listen' && (heavy || askedRecently));
   // 그녀 말을 그대로 따라 하는 문장도 뺌 (진단 6차: "달리고있음 / 아무 생각이 나지않아" → 남친이 같은 두 줄을 그대로 보냄)
   const recentHer = history.slice(-6).filter((m) => m.sender === 'me').map((m) => m.text);
   const cleaned = dropRepeatProbe(dropRepeats(finalizeReply(userText, raw, lang, evidence), [...recentBf, ...recentHer]), recentBf);

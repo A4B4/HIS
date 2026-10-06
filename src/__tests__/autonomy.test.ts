@@ -354,3 +354,47 @@ test('diag 8: her question forces answer (no dodging), stock comfort not repeate
   await runTurn(fake, [...late, { id: 'u', sender: 'me', text: '일어났니', ts: 9 * 3_600_000 }], '일어났니', 'ko', 'ENFJ', new Date('2026-10-07T07:24:00'), false, [], DEFAULT_PERF);
   assert.match(notes.at(-1)!, /9 hours passed/);
 });
+
+test('self-correction memory: her complaints become hints and stricter question rhythm', async () => {
+  const { learn, lessonHints, strictQuestions } = await import('../lessons');
+  const now = 1_000_000_000_000;
+  let l = learn({}, '동문서답하나?', now);
+  l = learn(l, '왜 답변 회피하시남', now);
+  l = learn(l, '잔다는데 무슨 기억타령이노', now);
+  l = learn(l, '질문이 여러개 쏟아지다보니', now + 1);
+  assert.deepEqual(Object.keys(l).sort(), ['dodge', 'offtopic', 'questions']);
+  assert.equal(l.questions!.n, 2);
+  assert.equal(learn(l, '오늘 날씨 좋다', now), l); // 불만이 아니면 그대로(같은 객체)
+  const hints = lessonHints(l, now + 2);
+  assert.match(hints[0], /\(2x\): ask fewer questions/);
+  assert.equal(hints.length, 3);
+  assert.equal(strictQuestions(l, now + 2), true);
+  assert.deepEqual(lessonHints(l, now + 31 * 86_400_000), []); // 30일 지나면 잊음
+  // runTurn: 단서로 들어가고, 최근에 물었으면 질문 박자 엄격
+  const notes: string[] = [];
+  const fake: Engine = { reply: async (_h, _l, _t, note) => (notes.push(note ?? ''), 'PLAN: need=connect move=ask\n산책 좋다 ㅎㅎ\n어디까지 갔어?') };
+  const h: Msg[] = [{ id: 'a', sender: 'bf', text: '오늘 뭐 했어?', ts: 1 }, { id: 'b', sender: 'me', text: '응 별거 없어', ts: 2 }, { id: 'c', sender: 'bf', text: '그렇구나 ㅎㅎ', ts: 3 }, { id: 'u', sender: 'me', text: '산책 다녀왔어', ts: 4 }];
+  const t = await runTurn(fake, h, '산책 다녀왔어', 'ko', 'ENFJ', new Date(now), false, [], DEFAULT_PERF, undefined, l);
+  assert.match(notes.at(-1)!, /she complained before/);
+  assert.equal(t.strategy.move, 'listen');
+  assert.equal(t.text, '산책 좋다 ㅎㅎ');
+});
+
+test('photos: the latest photo goes to the model as an image, older ones as "[사진]"; no vision → ask, never invent', async () => {
+  const { buildMessages } = await import('../messages');
+  const h: Msg[] = [
+    { id: '1', sender: 'me', text: '', image: 'file:///p/1.jpg', ts: 1 },
+    { id: '2', sender: 'bf', text: '와 예쁘다', ts: 2 },
+    { id: '3', sender: 'me', text: '오늘 찍은 거', image: 'file:///p/3.jpg', ts: 3 },
+  ];
+  const out = buildMessages(h, 'ko', 'ENFJ', '하준');
+  const last = out.at(-1)!;
+  assert.ok(Array.isArray(last.content));
+  const parts = last.content as { type: string; text?: string; image_url?: { url: string } }[];
+  assert.equal(parts[1].image_url!.url, 'file:///p/3.jpg');
+  assert.match(parts[0].text!, /\[사진\] 오늘 찍은 거/);
+  assert.equal(out.at(-3)!.content, '[사진]'); // 지난 사진은 글자로만
+  assert.equal(typeof buildMessages(h.slice(0, 2), 'ko', 'ENFJ', '하준').at(-1)!.content, 'string'); // 마지막이 남친이면 이미지 없음
+  const prompts = (await import('../prompts.json')).default as { photo_unseen: Record<string, string> };
+  assert.match(prompts.photo_unseen.ko, /지어내지 말고/);
+});

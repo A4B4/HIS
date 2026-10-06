@@ -70,7 +70,7 @@ test('reflect: pending since last pass, shares system+few-shot prefix with repli
   const r = buildReflectMessages(p, s, 'ko', 'ENFJ', '하준');
   const base = buildMessages([], 'ko', 'ENFJ', '하준');
   assert.deepEqual(r.slice(0, base.length), base);
-  const task = r[r.length - 1].content;
+  const task = r[r.length - 1].content as string;
   assert.match(task, /in Korean/);
   assert.match(task, /OPEN THREADS:\n민지 — /);
   assert.match(task, /She: 민지랑 화해했어!\nMe: 진짜\? 다행이다/);

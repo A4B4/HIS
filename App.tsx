@@ -66,7 +66,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
     registerReflectTask();
   }, [loaded, engine, lang, settings.type]);
 
-  const { msgs, typing, send, clear, toggleLike, compose } = useChat({
+  const { msgs, typing, send, clear, toggleLike, compose, sendPhoto } = useChat({
     ready: loaded && modelChecked, engine, lang, type: settings.type, name, preview: settings.notifPreview,
     userName: settings.userName, askedName: settings.askedName, patch,
   });
@@ -84,7 +84,14 @@ function Main({ onRestored }: { onRestored: () => void }) {
       off();
     };
   }, []);
-  const noticeKey = phase === 'warming' ? 'noticeWarm' : phase === 'loading' ? 'noticeLoad' : llmSupported() && modelChecked && model !== 'ready' ? 'noticeNoModel' : null;
+  const noticeKey = phase === 'warming' ? 'noticeWarm' : phase === 'loading' ? 'noticeLoad' : phase === 'seeing' ? 'noticeSee' : llmSupported() && modelChecked && model !== 'ready' ? 'noticeNoModel' : null;
+
+  // 이모티콘 입력판 앞쪽: 그녀가 최근에 자주 쓴 이모지
+  const frequent = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const m of msgs.slice(-300)) if (m.sender === 'me') for (const e of m.text.match(/\p{Extended_Pictographic}(️)?/gu) ?? []) n.set(e, (n.get(e) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([e]) => e);
+  }, [msgs]);
 
   const listRef = useRef<FlatList<Msg>>(null);
   // 맨 아래를 보고 있을 때만 새 말풍선에 따라 내려감 — 위로 올려 지난 대화를 볼 때 끌려 내려가지 않게
@@ -134,6 +141,8 @@ function Main({ onRestored }: { onRestored: () => void }) {
               send(text);
             }}
             onTyping={compose}
+            onPhoto={sendPhoto}
+            frequent={frequent}
           />
         </KeyboardAvoidingView>
         {showSettings && (

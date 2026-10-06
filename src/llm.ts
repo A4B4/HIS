@@ -6,8 +6,9 @@ import type { Engine } from './engine';
 import type { Lang } from './i18n';
 import { buildMessages, type ChatMsg } from './messages';
 import { cleanModelText, looksGarbled, offPersona } from './guard';
-import { dropSession, embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath } from './model';
+import { dropSession, embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath, visionPath, visionReady } from './model';
 import type { MbtiType } from './persona';
+import prompts from './prompts.json';
 import { DEFAULT_PERF, updatePerf, type Perf } from './agent/ContextBudget';
 
 type LlamaContext = import('llama.rn').LlamaContext;
@@ -94,7 +95,7 @@ export function llmSupported() {
 
 // 사용자에게 보이는 준비 상태 (화면 위 공지 띠): 모델 불러오기(약 10초)·예열(첫 실행·업데이트 후 약 30초)
 // "처음에 느리면 바로 지운다"(사용자) → 기다리는 이유를 알려 줌
-export type LlmPhase = 'idle' | 'loading' | 'warming';
+export type LlmPhase = 'idle' | 'loading' | 'warming' | 'seeing'; // seeing = 사진 이해 파일 불러오는 중
 let phase: LlmPhase = 'idle';
 const phaseSubs = new Set<(p: LlmPhase) => void>();
 function setPhase(p: LlmPhase) {
@@ -242,6 +243,31 @@ async function warmInner(c: LlamaContext, lang: Lang, type: MbtiType, name: stri
   stats.warmMs = Date.now() - t0;
 }
 
+// ---------- 사진 (선택 비전 파일) ----------
+// 사진이 처음 올 때만 비전 파일을 불러옴(평소 대화는 가볍게). 컨텍스트가 바뀌면(언로드·재로드) 다시
+let visionCtx: LlamaContext | null = null;
+async function withMedia(c: LlamaContext, msgs: ChatMsg[], lang: Lang): Promise<ChatMsg[]> {
+  const hasImage = msgs.some((m) => Array.isArray(m.content) && m.content.some((p) => p.type === 'image_url'));
+  if (!hasImage) return msgs;
+  if (visionCtx !== c && (await visionReady())) {
+    setPhase('seeing');
+    try {
+      const ok = await Promise.resolve(c.initMultimodal({ path: visionPath(), use_gpu: false })).catch(() => false);
+      if (ok) visionCtx = c;
+      else stats.lastError = 'vision: init failed';
+    } finally {
+      setPhase('idle');
+    }
+  }
+  if (visionCtx === c) return msgs;
+  // 비전 파일이 없거나 실패: 사진을 빼고 "볼 수 없으니 지어내지 말고 물어봐" (내용을 아는 척하면 거짓말)
+  return msgs.map((m) =>
+    Array.isArray(m.content)
+      ? { ...m, content: m.content.map((p) => (p.type === 'text' ? p.text : '')).join('') + `\n${prompts.photo_unseen[lang]}` }
+      : m,
+  );
+}
+
 export function createLlamaEngine(name: () => string): Engine {
   return {
     async reply(history, lang, type, note, onText) {
@@ -257,8 +283,8 @@ export function createLlamaEngine(name: () => string): Engine {
         }
         if (!killed) onText?.(soFar);
       };
-      const res = await run((c) => c.completion({
-        messages: buildMessages(history, lang, type, name(), note),
+      const res = await run(async (c) => c.completion({
+        messages: await withMedia(c, buildMessages(history, lang, type, name(), note), lang),
         n_predict: 160, // 답장은 2~4문장(보통 40~120토큰) — 최악의 경우 생성 시간·발열 상한
         temperature: 0.7,
         top_p: 0.9,

@@ -5,6 +5,7 @@ import { DEFAULT_TYPE, type MbtiType } from './persona';
 import type { Lang } from './i18n';
 import type { Favorite } from './favorites';
 import type { DayLog } from './mood';
+import type { Lessons } from './lessons';
 
 const KEY = 'fbf.chat.v1';
 
@@ -72,6 +73,22 @@ export async function loadRelationship(): Promise<Relationship> {
 export async function saveRelationship(r: Relationship): Promise<void> {
   try {
     await AsyncStorage.setItem(RKEY, JSON.stringify(r));
+  } catch {}
+}
+
+// 자기 교정 기억 (그녀가 싫어한 것, src/lessons.ts)
+export const LKEY = 'fbf.lessons.v1';
+export async function loadLessons(): Promise<Lessons> {
+  try {
+    const raw = await AsyncStorage.getItem(LKEY);
+    return raw ? (JSON.parse(raw) as Lessons) : {};
+  } catch {
+    return {};
+  }
+}
+export async function saveLessons(l: Lessons): Promise<void> {
+  try {
+    await AsyncStorage.setItem(LKEY, JSON.stringify(l));
   } catch {}
 }
 
