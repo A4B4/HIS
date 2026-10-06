@@ -141,6 +141,30 @@ export async function markDelivered(id: string) {
   await save(list.map((x) => (x.id === id ? { ...x, delivered: true } : x)));
 }
 
+// 캘린더·판단 블록에 보일 일정 이름 ("면접", 직접 넣은 건 그 제목)
+export const eventName = (f: Followup, lang: Lang) => (f.event.kind === 'custom' ? f.event.source : KIND_NAME[f.event.kind][lang]);
+
+// 캘린더용: 안부 예약된 일정 목록 (자동 인식 + 직접 넣은 것)
+export async function listFollowups(): Promise<Followup[]> {
+  return load();
+}
+
+// 캘린더에서 직접 넣은 일정 → 안부 예약 (지난 일정이면 저장만 안 함)
+export async function addFollowup(event: ScheduledEvent, name: string, lang: Lang): Promise<Followup> {
+  const f: Followup = { id: Math.random().toString(36).slice(2), event, delivered: false };
+  f.notifId = await scheduleNotification(f, name, lang).catch(() => undefined);
+  await save([...(await load()), f]);
+  return f;
+}
+
+// 캘린더에서 일정 지우기 → 예약 알림 취소 + 목록에서 제거 (잘못 인식된 일정 정정)
+export async function removeFollowup(id: string) {
+  const list = await load();
+  const f = list.find((x) => x.id === id);
+  if (f && !f.delivered) await cancelNotification(f.notifId);
+  await save(list.filter((x) => x.id !== id));
+}
+
 export async function clearFollowups() {
   for (const f of await load()) if (!f.delivered) await cancelNotification(f.notifId);
   await save([]);
@@ -154,6 +178,7 @@ const KIND_NAME: Record<EventKind, Record<Lang, string>> = {
   exam: { ko: '시험', en: 'exam', ja: '試験' },
   meeting: { ko: '회의', en: 'meeting', ja: '会議' },
   hospital: { ko: '병원 진료', en: 'doctor visit', ja: '病院' },
+  custom: { ko: '일정', en: 'plans', ja: '予定' },
 };
 
 // LLM 맥락 주입용 상황 안내 (사용자 메시지가 아님을 명시). 프롬프트 v3.1 규칙은 system에 그대로 적용됨.

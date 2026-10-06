@@ -59,6 +59,12 @@ export async function clearMemory(): Promise<void> {
   await kv.removeItem(VKEY).catch(() => {});
 }
 
+// 캘린더에서 잘못 기억된 것 지우기 → AI 기억에서도 삭제 (그녀가 고치는 기억)
+export async function deleteMemory(id: string): Promise<void> {
+  const s = await loadMemory();
+  await saveMemory({ ...s, items: s.items.filter((m) => m.id !== id) });
+}
+
 export async function markAsked(id: string, now = Date.now()): Promise<void> {
   const s = await loadMemory();
   await saveMemory({ ...s, items: s.items.map((m) => (m.id === id ? { ...m, askedAt: now } : m)) });

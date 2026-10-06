@@ -38,6 +38,7 @@ export async function runTurn(
   perf: Perf = DEFAULT_PERF, // 기기 실측 속도 → 맥락 예산·판단 여부
   onFirst?: (sentence: string) => void, // 첫 문장이 완성되면 바로 (가드레일 통과 시)
   lessons: Lessons = {}, // 자기 교정 기억: 그녀가 전에 불만을 보인 것 → 판단 단서 + 질문 박자
+  agenda = '', // 캘린더: 오늘·내일 그녀 일정 (calendar.agendaLine) — 예산과 무관하게 꼭 (날짜 기억은 검색 대신 확실하게)
 ): Promise<Turn> {
   // 1) 인지
   let i = history.length;
@@ -64,7 +65,7 @@ export async function runTurn(
   const aboutHer = ABOUT_HER.test(userText);
   const mem = aboutHer ? cands.filter((c) => c.group === 'memory') : [];
   const herNote = mem.length ? [prompts.memory_label[lang], ...mem.map((c) => c.text)].join('\n') : '';
-  const mandatory = [note, herNote, clock, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
+  const mandatory = [note, herNote, clock, agenda, callNameLine(lang, recentBf)].filter(Boolean).join('\n');
   const plan = planContext(mandatory, aboutHer ? cands.filter((c) => c.group !== 'memory') : cands, lang, perf, freshHistoryTokens(history, lang));
   // 모델의 할 일 → 최종 할 일: 자러 가면 마무리 고정, 직전에 물었으면 이번엔 묻지 않음(취조 방지, "궁금해?"면 예외)
   const finalMove = (m: Move | undefined): Move => {

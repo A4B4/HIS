@@ -7,7 +7,7 @@ import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { fromB64, toB64 } from './b64';
 
 // 백업 대상 저장 키 (일정 안부는 알림 예약 id가 기기마다 달라 제외, 모델 이어받기 정보 제외)
-export const BACKUP_KEYS = ['fbf.chat.v1', 'fbf.settings.v1', 'fbf.memory.v1', 'fbf.favorites.v1', 'fbf.mood.v1', 'fbf.rel.v1', 'fbf.lessons.v1'];
+export const BACKUP_KEYS = ['fbf.chat.v1', 'fbf.settings.v1', 'fbf.memory.v1', 'fbf.favorites.v1', 'fbf.mood.v1', 'fbf.rel.v1', 'fbf.lessons.v1', 'fbf.cal.v1'];
 export const MIN_PASS = 8;
 const KDF = { N: 2 ** 14, r: 8, p: 1, dkLen: 32 }; // PC(V8) 약 1초, 폰 수 초. 비동기 계산이라 화면은 안 멈춤 (N은 파일에 기록 → 나중에 조정 가능)
 

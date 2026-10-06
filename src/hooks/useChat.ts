@@ -14,8 +14,9 @@ import { contextCandidates } from '../agent/ContextBudget';
 import { softEnd, splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
 import { askName, extractCallName, failLine, firstTalk, setPersonalShots, type MbtiType } from '../persona';
-import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
-import { loadFavorites, loadLessons, loadMood, loadMsgs, loadRelationship, saveFavorites, saveLessons, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
+import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, eventName, followupNote, followupTemplate, listFollowups, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
+import { agendaLine } from '../calendar';
+import { loadCalendar, loadFavorites, loadLessons, loadMood, loadMsgs, loadRelationship, saveCalendar, saveFavorites, saveLessons, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
 import { learn, type Lessons } from '../lessons';
 import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
@@ -215,7 +216,9 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         const recalled = ABOUT_HER.test(userText) ? recallAboutHer(store, t0) : recallMemories(store, userText, t0, 3, sem);
         const context = contextCandidates(recalled, moodPattern(moodLogs, t0), styleNote(history, l), l);
         // 지각 → 판단 → 실행 (src/agent)
-        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf(), onFirst, lessons.current);
+        // 캘린더의 오늘·내일 일정 → 남친이 알고 챙김 (전날 응원·당일 안부)
+        const agenda = agendaLine({ notes: await loadCalendar(), followups: await listFollowups(), memories: [], mood: [], since: null }, t0, l, (f) => eventName(f, l));
+        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), true, context, getPerf(), onFirst, lessons.current, agenda);
         // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)
         const text = await turn()
           .catch(async (e) => {
@@ -401,6 +404,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     saveRelationship({ since: null, celebrated: [] });
     lessons.current = {};
     saveLessons({});
+    saveCalendar([]); // 캘린더 직접 기록도 함께 (자동 일정은 clearFollowups)
   };
 
   // 그녀가 입력 중이면 '입력 중…'을 숨김. 단 답장을 준비 중이면 한 번 이어 치는 동안 1~2초만 잠깐 보였다 사라짐

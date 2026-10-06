@@ -6,6 +6,7 @@ import type { Lang } from './i18n';
 import type { Favorite } from './favorites';
 import type { DayLog } from './mood';
 import type { Lessons } from './lessons';
+import type { CalNote } from './calendar';
 
 const KEY = 'fbf.chat.v1';
 
@@ -73,6 +74,22 @@ export async function loadRelationship(): Promise<Relationship> {
 export async function saveRelationship(r: Relationship): Promise<void> {
   try {
     await AsyncStorage.setItem(RKEY, JSON.stringify(r));
+  } catch {}
+}
+
+// 캘린더 — 그녀가 직접 넣은 일정·메모 (src/calendar.ts)
+export const CKEY = 'fbf.cal.v1';
+export async function loadCalendar(): Promise<CalNote[]> {
+  try {
+    const raw = await AsyncStorage.getItem(CKEY);
+    return raw ? (JSON.parse(raw) as CalNote[]) : [];
+  } catch {
+    return [];
+  }
+}
+export async function saveCalendar(notes: CalNote[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(CKEY, JSON.stringify(notes));
   } catch {}
 }
 

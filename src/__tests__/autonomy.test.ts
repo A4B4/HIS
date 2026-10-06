@@ -399,3 +399,37 @@ test('about her: "난 어떤 사람 같니?" recalls what he knows even without 
   await runTurn(fake, [{ id: 'u', sender: 'me', text: '난 어떤 사람 같니?', ts: 1 }], '난 어떤 사람 같니?', 'ko', 'ENFJ', new Date(now), false, cands, { ...DEFAULT_PERF, promptTps: 1 });
   assert.match(notes.at(-1)!, /턱걸이를 좋아함[\s\S]*다래끼 초기라네|다래끼 초기라네[\s\S]*턱걸이를 좋아함/); // 예산이 아주 작아도 들어감
 });
+
+test('calendar: month grid, day info from all sources, agenda line for the AI, manual events get a follow-up', async () => {
+  const { monthGrid, dayInfo, agendaLine } = await import('../calendar');
+  const { manualEvent } = await import('../schedule');
+  const g = monthGrid(2026, 9); // 2026년 10월: 1일 = 목요일
+  assert.equal(g.length % 7, 0);
+  assert.equal(g.indexOf('2026-10-01'), 4);
+  assert.equal(g.filter(Boolean).length, 31);
+  const now = new Date('2026-10-06T09:00:00').getTime();
+  const ev = manualEvent(new Date(2026, 9, 7), { h: 15, m: 0 }, '📌치과', new Date(now))!;
+  assert.equal(ev.kind, 'custom');
+  assert.equal(new Date(ev.followAt).getHours(), 16); // 15시 시작 → 1시간 뒤 끝 + 20분 안부
+  assert.equal(manualEvent(new Date(2026, 9, 1), null, '지난 일', new Date(now)), null); // 지난 날은 안부 없음
+  const data = {
+    notes: [{ id: 'n', date: '2026-10-07', time: '15:00', title: '치과', emoji: '🏥' }],
+    followups: [
+      { id: 'a', delivered: false, event: { kind: 'exam' as const, start: new Date('2026-10-06T14:00:00').getTime(), end: 0, followAt: 0, timeKnown: true, source: '오늘 2시 시험' } },
+      { id: 'c', delivered: false, event: { ...ev } }, // 직접 넣은 것의 안부 예약 — 목록엔 메모로만
+    ],
+    memories: [{ id: 'm', kind: 'thread' as const, key: '다래끼', text: '다래끼 초기라네', weight: 2, ts: now, seen: now, open: true }],
+    mood: [{ date: '2026-10-06', total: 4, heavy: 3, crisis: false }],
+    since: new Date('2026-06-29T10:00:00').getTime(),
+  };
+  const d = dayInfo('2026-10-06', data);
+  assert.equal(d.events.length, 1);
+  assert.equal(d.memories[0].key, '다래끼');
+  assert.equal(d.mood!.heavy, 3);
+  assert.deepEqual(d.milestone, { days: 100 }); // 6/29 시작 → 10/6 = 100일 (한국식 1일째부터)
+  assert.equal(dayInfo('2026-10-05', data).milestone, null); // 기념일이 아닌 날
+  assert.equal(dayInfo('2026-10-07', data).events.length, 0); // custom 안부 예약은 메모와 중복 표시 안 함
+  const line = agendaLine(data, now, 'ko', (f) => (f.event.kind === 'exam' ? '시험' : f.event.source));
+  assert.equal(line, '[그녀의 일정 — 캘린더] 오늘 14:00 시험 · 내일 15:00 🏥치과');
+  assert.equal(agendaLine({ ...data, notes: [], followups: [] }, now, 'ko', () => ''), '');
+});

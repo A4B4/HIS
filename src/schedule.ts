@@ -2,7 +2,7 @@
 // "내일 오후 3시 면접" → 면접 시작·예상 종료·안부 시각 계산. LLM 호출 없이 즉시·결정적으로 동작.
 // 일정 단어 + (날짜 또는 시각)이 함께 있을 때만 인지. 이미 끝난 일("면접 봤어")은 무시.
 
-export type EventKind = 'interview' | 'presentation' | 'exam' | 'meeting' | 'hospital';
+export type EventKind = 'interview' | 'presentation' | 'exam' | 'meeting' | 'hospital' | 'custom'; // custom = 캘린더에 직접 넣은 일정
 
 export interface ScheduledEvent {
   kind: EventKind;
@@ -126,6 +126,17 @@ export function extractEvent(text: string, now: Date = new Date()): ScheduledEve
     : new Date(start.getFullYear(), start.getMonth(), start.getDate(), 18, 30).getTime(); // 그날 저녁 안부
   if (followAt <= now.getTime()) return null;
   return { kind: k, start: start.getTime(), end, followAt, timeKnown: Boolean(time), source: text.slice(0, 200) };
+}
+
+// 그녀가 캘린더에 직접 넣은 일정 → 같은 안부 흐름 (끝나고 20분 뒤, 시각 모르면 그날 저녁). 지난 일정이면 null
+export function manualEvent(date: Date, time: { h: number; m: number } | null, title: string, now: Date = new Date()): ScheduledEvent | null {
+  const start = time
+    ? new Date(date.getFullYear(), date.getMonth(), date.getDate(), time.h, time.m)
+    : new Date(date.getFullYear(), date.getMonth(), date.getDate(), 9, 0);
+  const end = start.getTime() + 60 * 60_000;
+  const followAt = time ? avoidQuiet(end + FOLLOW_DELAY_MIN * 60_000) : new Date(date.getFullYear(), date.getMonth(), date.getDate(), 18, 30).getTime();
+  if (followAt <= now.getTime()) return null;
+  return { kind: 'custom', start: start.getTime(), end, followAt, timeKnown: Boolean(time), source: title.slice(0, 200) };
 }
 
 // 같은 일정 중복 방지: 같은 종류이고 시작 시각이 3시간 이내면 같은 일정으로 본다.

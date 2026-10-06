@@ -19,6 +19,7 @@ import { ChatHeader } from './src/components/ChatHeader';
 import { InputBar } from './src/components/InputBar';
 import { Notice } from './src/components/Notice';
 import { Intro } from './src/components/Intro';
+import { CalendarScreen } from './src/components/CalendarScreen';
 import { SettingsScreen } from './src/components/SettingsScreen';
 
 // 백업 복원 시 key를 바꿔 화면 전체를 저장소에서 다시 불러옴
@@ -38,6 +39,7 @@ export default function App() {
 function Main({ onRestored }: { onRestored: () => void }) {
   const { settings, loaded, update, patch, lang, name } = useSettings();
   const [showSettings, setShowSettings] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [model, setModel] = useState<ModelStatus>('missing');
   const [modelChecked, setModelChecked] = useState(!llmSupported());
 
@@ -112,7 +114,7 @@ function Main({ onRestored }: { onRestored: () => void }) {
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar style="dark" />
-        <ChatHeader name={name} settingsLabel={t(lang, 'settings')} onSettings={() => setShowSettings(true)} />
+        <ChatHeader name={name} settingsLabel={t(lang, 'settings')} onSettings={() => setShowSettings(true)} onCalendar={() => setShowCalendar(true)} />
         {noticeKey && <Notice text={t(lang, noticeKey).replace('{name}', name)} busy={noticeKey !== 'noticeNoModel'} />}
         {/* Android도 padding: 엣지투엣지(SDK 기본)에선 시스템 adjustResize가 화면을 줄여주지 않아 키보드가 대화를 덮음 */}
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -157,6 +159,13 @@ function Main({ onRestored }: { onRestored: () => void }) {
                 onModelChanged={setModel}
                 onRestored={onRestored}
               />
+            </SafeAreaView>
+          </View>
+        )}
+        {showCalendar && (
+          <View style={StyleSheet.absoluteFill}>
+            <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+              <CalendarScreen lang={lang} name={name} onClose={() => setShowCalendar(false)} />
             </SafeAreaView>
           </View>
         )}
