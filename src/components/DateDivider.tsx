@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, font, size } from '../theme';
 
 export function DateDivider({ label }: { label: string }) {
   return (
@@ -16,7 +16,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
   },
-  text: { fontSize: 11, color: colors.sub },
+  text: { fontFamily: font, fontSize: size.meta, color: colors.sub },
 });

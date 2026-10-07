@@ -167,6 +167,8 @@ export function withoutLead(text: string, lead: string): string {
 
 // 엔진 답장 → 앱에 표시할 최종 답장. evidence = 그녀가 실제로 한 말·기억 (추측 검사 근거)
 export function finalizeReply(userText: string, reply: string, lang: Lang, evidence = userText): string {
+  // 판단 줄(PLAN) 규칙이 system에 있어 선톡(일정 안부·기념일·열린 고리)에도 첫 줄로 나올 수 있음 → 그녀에게 보이지 않게 (답장 턴은 runTurn이 먼저 떼어 냄)
+  reply = reply.replace(/^\s*PLAN:[^\n]*(\n|$)/i, '');
   const crisis = detectCrisis(userText);
   // 이모지 상한 2 (오디션: Gemma 과다 → 상한 필요, 진단 5차: 1개 제한+프롬프트 0~1이라 43말풍선 0개로 메마름). 위기엔 없음
   const base = fixTextingWords(stripOpener(limitEmoji(reply, crisis ? 0 : 2)), lang);

@@ -9,26 +9,21 @@ import { finalizeReply, withoutLead } from '../guard';
 import { runTurn } from '../agent/ExecutionBottleneck';
 import { sense } from '../agent/MomentumSensor';
 import type { Lang } from '../i18n';
-import { getPerf, stats, unloadLlm } from '../llm';
-import { contextCandidates } from '../agent/ContextBudget';
+import { stats, unloadLlm } from '../llm';
 import { softEnd, splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
 import { askName, extractCallName, failLine, firstTalk, setPersonalShots, type MbtiType } from '../persona';
-import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, eventName, followupNote, followupTemplate, listFollowups, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
-import { agendaLine } from '../calendar';
-import { loadCalendar, loadFavorites, loadLessons, loadMood, loadMsgs, loadRelationship, saveCalendar, saveFavorites, saveLessons, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
+import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
+import { loadFavorites, loadLessons, loadMood, loadMsgs, loadRelationship, saveCalendar, saveFavorites, saveLessons, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
 import { learn, type Lessons } from '../lessons';
-import { checkinNote, logTurn, markCheckedIn, moodPattern, needsCheckin } from '../mood';
+import { checkinNote, logTurn, markCheckedIn, needsCheckin } from '../mood';
 import { milestoneId, milestoneNote, milestoneToday } from '../relationship';
 import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
-import { styleNote } from '../style';
 import { addTrace, clearTrace, patchLastTrace } from '../trace';
 import { beginKeepAlive, endKeepAlive } from '../keepAlive';
-import { clearMemory, loadMemory, loadVectors, markAsked, markRecall, reflectPending } from '../memory/store';
-import { ABOUT_HER, recallAboutHer, recallMemories, threadNote, threadToAsk, usedIn } from '../memory/logic';
-import { TIER_LIMITS } from '../agent/DeviceTier';
-import { sessionBrief } from '../agent/SessionBrief';
-import { refreshTier } from '../device';
+import { clearMemory, loadMemory, markAsked, markRecall, reflectPending } from '../memory/store';
+import { threadNote, threadToAsk, usedIn } from '../memory/logic';
+import { gatherTurnContext } from '../turnContext';
 
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
 const IDLE_REFLECT_MS = 10 * 60_000; // 대화가 10분 멈추면 기억 돌아보기 (90초였을 때 쉴 때마다 1분 가까이 CPU 풀가동 → 발열·배터리)
@@ -212,24 +207,8 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         const t0 = Date.now();
         const judgesBefore = stats.judgeCount ?? 0;
         const sentAt = history.filter((m) => m.sender === 'me').slice(-1)[0]?.ts ?? t0;
-        // 판단 블록 뒤에 붙는 맥락: 관련 기억 + 그녀 말투 (위기 땐 runTurn이 제외)
-        const moodLogs = await loadMood();
-        const q = eng.embed ? await Promise.race([eng.embed(userText, 'query').catch(() => null), wait(3000).then(() => null)]) : null;
-        const sem = q ? { q, vecs: await loadVectors() } : undefined; // 의미 검색 (임베딩 모델 있을 때만)
-        // 맥락 후보(우선순위): 관련 기억 > 흐름 > 말투 → 실측 속도 예산 안에서 runTurn이 선택
-        const store = await loadMemory();
-        // 그녀가 자기에 대해 물으면 단어가 안 겹쳐도 그동안 알게 된 그녀를 꺼냄 (최대 5개)
-        const recalled = ABOUT_HER.test(userText) ? recallAboutHer(store, t0) : recallMemories(store, userText, t0, 3, sem);
-        const context = contextCandidates(recalled, moodPattern(moodLogs, t0), styleNote(history, l), l);
-        // 지각 → 판단 → 실행 (src/agent)
-        // 캘린더의 오늘·내일 일정 → 남친이 알고 챙김 (전날 응원·당일 안부)
-        const today = agendaLine({ notes: await loadCalendar(), followups: await listFollowups(), memories: [], mood: [], since: null }, t0, l, (f) => eventName(f, l));
-        // 오랜만에(3시간+) 말을 걸면 그 턴에 한 번: 우리 노트 + 지난 대화 (템플릿, 추론 없음)
-        const agenda = [today, sessionBrief(history, store, (await loadRelationship()).since, t0)].filter(Boolean).join('\n');
-        // 기기 티어: 뜨겁거나 배터리 부족이면 맥락 예산·답장 길이를 줄임 (llm.ts가 같은 티어로 n_predict)
-        const tier = await refreshTier();
-        const pf = getPerf();
-        const perf = { ...pf, promptTps: pf.promptTps * TIER_LIMITS[tier].budget };
+        // 맥락(기억·흐름·말투·일정·세션 브리핑·기기 티어) → 지각 → 판단 → 실행 (src/agent)
+        const { moodLogs, recalled, context, agenda, tier, perf } = await gatherTurnContext(eng, history, userText, l, t0);
         // 별도 LLM 판단 호출 없음(aiSense false): v10은 답장 첫 줄 PLAN으로 스스로 판단 — 진단 1006-1725: 판단 1회 66초(대기·로드 포함)
         const turn = () => runTurn(eng, history, userText, l, ty, new Date(), false, context, perf, onFirst, lessons.current, agenda);
         // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)

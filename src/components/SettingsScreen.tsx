@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, font, radius, size } from '../theme';
 import { t, type Lang } from '../i18n';
 import { MBTI_TYPES, types } from '../persona';
 import type { Settings } from '../storage';
-import { BackIcon, HeartIcon, LockIcon } from '../icons';
+import { HeartIcon, LockIcon } from '../icons';
 import { ModelSection } from './ModelSection';
 import { BackupSection } from './BackupSection';
+import { ScreenHeader } from './ScreenHeader';
 import { llmSupported } from '../llm';
 import type { ModelStatus } from '../model';
 
@@ -14,7 +15,7 @@ interface Props {
   settings: Settings;
   lang: Lang; // 현재 화면 언어
   defaultName: string;
-  onChange: (s: Settings) => void;
+  onChange: (p: Partial<Settings>) => void;
   onClearChat: () => void;
   onClose: () => void;
   onModelChanged: (s: ModelStatus) => void;
@@ -30,117 +31,92 @@ const LANGS: { v: Settings['lang']; label: string }[] = [
 
 export function SettingsScreen({ settings, lang, defaultName, onChange, onClearChat, onClose, onModelChanged, onRestored }: Props) {
   const [confirm, setConfirm] = useState(false);
-  const set = (p: Partial<Settings>) => onChange({ ...settings, ...p });
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="back">
-          <BackIcon />
-        </Pressable>
-        <Text style={styles.title}>{t(lang, 'settings')}</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ScreenHeader title={t(lang, 'settings')} backLabel={t(lang, 'a11yBack')} onBack={onClose} />
 
-      <ScrollView contentContainerStyle={styles.body}>
-        <Text style={styles.section}>{t(lang, 'bfName')}</Text>
-        <TextInput
-          style={styles.input}
-          value={settings.bfName}
-          onChangeText={(v) => set({ bfName: v.slice(0, 12) })}
-          placeholder={defaultName}
-          placeholderTextColor={colors.sub}
-        />
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Section title={t(lang, 'bfName')}>
+          <NameInput value={settings.bfName} max={12} placeholder={defaultName} onCommit={(v) => onChange({ bfName: v })} />
+        </Section>
 
-        <Text style={styles.section}>{t(lang, 'myName')}</Text>
-        <TextInput
-          style={styles.input}
-          value={settings.userName}
-          onChangeText={(v) => set({ userName: v.slice(0, 10) })}
-        />
+        <Section title={t(lang, 'myName')}>
+          <NameInput value={settings.userName} max={10} onCommit={(v) => onChange({ userName: v })} />
+        </Section>
 
-        <Text style={styles.section}>{t(lang, 'personality')}</Text>
-        <View style={styles.grid}>
-          {MBTI_TYPES.map((m) => {
-            const on = settings.type === m;
-            return (
-              <Pressable key={m} onPress={() => set({ type: m })} style={[styles.card, on && styles.cardOn]}>
-                <Text style={[styles.mbti, on && styles.onText]}>{m}</Text>
-                <Text style={[styles.tag, on && styles.onText]} numberOfLines={1}>
-                  {types[m].tag[lang]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Section title={t(lang, 'personality')}>
+          <View style={styles.grid}>
+            {MBTI_TYPES.map((m) => {
+              const on = settings.type === m;
+              return (
+                <Pressable key={m} onPress={() => onChange({ type: m })} style={[styles.card, on && styles.on]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                  <Text style={[styles.mbti, on && styles.onText]}>{m}</Text>
+                  <Text style={[styles.tag, on && styles.onText]} numberOfLines={1}>
+                    {types[m].tag[lang]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Section>
 
-        <Text style={styles.section}>{t(lang, 'language')}</Text>
-        <View style={styles.row}>
-          {LANGS.map(({ v, label }) => {
-            const on = settings.lang === v;
-            return (
-              <Pressable key={v} onPress={() => set({ lang: v })} style={[styles.pill, on && styles.cardOn]}>
-                <Text style={[styles.pillT, on && styles.onText]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Section title={t(lang, 'language')}>
+          <Pills options={LANGS.map(({ v, label }) => ({ key: v, label, on: settings.lang === v, onPress: () => onChange({ lang: v }) }))} />
+        </Section>
 
         {llmSupported() && (
-          <>
-            <Text style={styles.section}>{t(lang, 'model')}</Text>
+          <Section title={t(lang, 'model')}>
             <ModelSection lang={lang} onChanged={onModelChanged} />
-          </>
+          </Section>
         )}
 
         {llmSupported() && (
-          <>
-            <Text style={styles.section}>{t(lang, 'backup')}</Text>
+          <Section title={t(lang, 'backup')}>
             <BackupSection lang={lang} onRestored={onRestored} />
-          </>
+          </Section>
         )}
 
-        <Text style={styles.section}>{t(lang, 'notifPreview')}</Text>
-        <View style={styles.row}>
-          {[true, false].map((v) => {
-            const on = settings.notifPreview === v;
-            return (
-              <Pressable key={String(v)} onPress={() => set({ notifPreview: v })} style={[styles.pill, on && styles.cardOn]}>
-                <Text style={[styles.pillT, on && styles.onText]}>{t(lang, v ? 'previewOn' : 'previewOff')}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Section title={t(lang, 'notifPreview')}>
+          <Pills
+            options={[true, false].map((v) => ({ key: String(v), label: t(lang, v ? 'previewOn' : 'previewOff'), on: settings.notifPreview === v, onPress: () => onChange({ notifPreview: v }) }))}
+          />
+        </Section>
 
-        <Text style={styles.section}>{t(lang, 'privacy')}</Text>
-        <View style={styles.notice}>
-          <LockIcon size={14} />
-          <Text style={styles.noticeT}>{t(lang, 'onDevice')}</Text>
-        </View>
-        <View style={styles.notice}>
-          <HeartIcon size={14} color={colors.sub} />
-          <Text style={styles.noticeT}>{t(lang, 'likeHint')}</Text>
-        </View>
+        <Section title={t(lang, 'privacy')}>
+          <View style={styles.box}>
+            <View style={styles.notice}>
+              <LockIcon size={14} />
+              <Text style={styles.noticeT}>{t(lang, 'onDevice')}</Text>
+            </View>
+            <View style={styles.notice}>
+              <HeartIcon size={14} />
+              <Text style={styles.noticeT}>{t(lang, 'likeHint')}</Text>
+            </View>
+          </View>
+        </Section>
+
         {confirm ? (
           <View style={styles.confirm}>
             <Text style={styles.confirmT}>{t(lang, 'clearConfirm')}</Text>
-            <View style={styles.row}>
-              <Pressable onPress={() => setConfirm(false)} style={styles.pill}>
-                <Text style={styles.pillT}>{t(lang, 'cancel')}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  onClearChat();
-                  setConfirm(false);
-                }}
-                style={[styles.pill, styles.danger]}
-              >
-                <Text style={[styles.pillT, styles.onText]}>{t(lang, 'del')}</Text>
-              </Pressable>
-            </View>
+            <Pills
+              options={[
+                { key: 'cancel', label: t(lang, 'cancel'), on: false, onPress: () => setConfirm(false) },
+                {
+                  key: 'del',
+                  label: t(lang, 'del'),
+                  on: true,
+                  danger: true,
+                  onPress: () => {
+                    onClearChat();
+                    setConfirm(false);
+                  },
+                },
+              ]}
+            />
           </View>
         ) : (
-          <Pressable onPress={() => setConfirm(true)} style={styles.clear}>
+          <Pressable onPress={() => setConfirm(true)} style={styles.clear} accessibilityRole="button">
             <Text style={styles.clearT}>{t(lang, 'clearChat')}</Text>
           </Pressable>
         )}
@@ -149,58 +125,105 @@ export function SettingsScreen({ settings, lang, defaultName, onChange, onClearC
   );
 }
 
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View>
+      <Text style={styles.section} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+// 이름은 다 쓰고 나서 저장 — 글자마다 저장하면 매번 암호화 쓰기 + system 프롬프트(그녀 이름)가 바뀌어 대화 캐시가 깨짐
+function NameInput({ value, max, placeholder, onCommit }: { value: string; max: number; placeholder?: string; onCommit: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const commit = () => {
+    if (draft !== value) onCommit(draft.trim());
+  };
+  // 입력 중에 뒤로 가기로 화면이 닫혀도 저장 (blur가 안 올 수 있음)
+  const last = useRef(commit);
+  useEffect(() => {
+    last.current = commit;
+  });
+  useEffect(() => () => last.current(), []);
+  return (
+    <TextInput
+      style={styles.input}
+      value={draft}
+      onChangeText={(v) => setDraft(v.slice(0, max))}
+      onEndEditing={commit}
+      onSubmitEditing={commit}
+      onBlur={commit}
+      returnKeyType="done"
+      placeholder={placeholder}
+      placeholderTextColor={colors.sub}
+    />
+  );
+}
+
+type Pill = { key: string; label: string; on: boolean; danger?: boolean; onPress: () => void };
+function Pills({ options }: { options: Pill[] }) {
+  return (
+    <View style={styles.row}>
+      {options.map((o) => (
+        <Pressable key={o.key} onPress={o.onPress} style={[styles.pill, o.on && (o.danger ? styles.danger : styles.on)]} accessibilityRole="button" accessibilityState={{ selected: o.on }}>
+          <Text style={[styles.pillT, o.on && styles.onText]}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text },
-  body: { padding: 16, paddingBottom: 40 },
-  section: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 20, marginBottom: 10 },
+  body: { paddingHorizontal: 16, paddingBottom: 48 },
+  section: { fontFamily: font, fontSize: size.caption, fontWeight: '800', color: colors.sub, marginTop: 24, marginBottom: 10, letterSpacing: 0.3 },
   input: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
+    minHeight: 48,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    fontFamily: font,
+    fontSize: size.body,
     color: colors.text,
     borderWidth: 1,
-    borderColor: colors.divider,
+    borderColor: colors.border,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: {
     width: '48%',
     flexGrow: 1,
-    backgroundColor: '#fff',
-    borderRadius: 14,
+    minHeight: 64,
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
     paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: colors.divider,
+    borderColor: colors.border,
   },
-  cardOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  mbti: { fontSize: 16, fontWeight: '800', color: colors.text, letterSpacing: 1 },
-  tag: { fontSize: 12, color: colors.sub, marginTop: 2 },
-  onText: { color: '#fff' },
+  on: { backgroundColor: colors.primary, borderColor: colors.primary },
+  danger: { backgroundColor: colors.danger, borderColor: colors.danger },
+  mbti: { fontFamily: font, fontSize: size.body, fontWeight: '800', color: colors.text, letterSpacing: 1 },
+  tag: { fontFamily: font, fontSize: size.caption, color: colors.sub, marginTop: 2 },
+  onText: { color: colors.onPrimary },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    backgroundColor: '#fff',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.divider,
+    borderColor: colors.border,
   },
-  pillT: { fontSize: 13, color: colors.text },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  noticeT: { fontSize: 13, color: colors.sub },
-  clear: { marginTop: 16, paddingVertical: 12 },
-  clearT: { fontSize: 14, color: '#E5537A' },
-  confirm: { marginTop: 16, gap: 10 },
-  confirmT: { fontSize: 14, color: colors.text },
-  danger: { backgroundColor: '#E5537A', borderColor: '#E5537A' },
+  pillT: { fontFamily: font, fontSize: size.small, fontWeight: '600', color: colors.text },
+  box: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 10, borderWidth: 1, borderColor: colors.border },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  noticeT: { flex: 1, fontFamily: font, fontSize: size.caption, lineHeight: 19, color: colors.sub },
+  clear: { marginTop: 24, minHeight: 44, justifyContent: 'center' },
+  clearT: { fontFamily: font, fontSize: size.small, fontWeight: '600', color: colors.danger },
+  confirm: { marginTop: 24, gap: 10 },
+  confirmT: { fontFamily: font, fontSize: size.small, color: colors.text },
 });

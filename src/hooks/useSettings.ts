@@ -18,11 +18,7 @@ export function useSettings() {
   // 그녀 이름 → system 프롬프트 (같은 커밋의 App 예열·답장 effect보다 먼저 실행됨)
   useEffect(() => setHerName(settings.userName), [settings.userName]);
 
-  const update = (s: Settings) => {
-    setSettings(s);
-    saveSettings(s);
-  };
-  // 일부만 바꾸기 (대화 중 이름 저장 등 — 최신 설정 기준이라 화면의 다른 변경을 덮지 않음)
+  // 일부만 바꾸기 (설정 화면·대화 중 이름 저장 — 최신 설정 기준이라 서로의 변경을 덮지 않음)
   const patch = (p: Partial<Settings>) =>
     setSettings((prev) => {
       const next = { ...prev, ...p };
@@ -32,5 +28,5 @@ export function useSettings() {
 
   const lang: Lang = settings.lang === 'auto' ? detectLang() : settings.lang;
   const name = settings.bfName.trim() || DEFAULT_NAMES[lang];
-  return { settings, loaded, update, patch, lang, name };
+  return { settings, loaded, patch, lang, name };
 }

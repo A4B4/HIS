@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { colors, font, radius, size } from '../theme';
 import type { Msg } from '../logic';
 import { fmtTime, t, type Lang } from '../i18n';
 import { AvatarIcon, HeartIcon } from '../icons';
@@ -72,23 +72,24 @@ const styles = StyleSheet.create({
   col: { flexShrink: 1, maxWidth: '78%' },
   line: { flexDirection: 'row', alignItems: 'flex-end' },
   lineMe: { justifyContent: 'flex-end' },
-  bubble: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: radius.bubble, flexShrink: 1 },
+  bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.bubble, flexShrink: 1 },
   bBf: { backgroundColor: colors.bubbleBf, borderTopLeftRadius: 6 },
   bMe: {
     backgroundColor: colors.bubbleMe,
     borderTopRightRadius: 6,
     borderWidth: 1,
-    borderColor: colors.bubbleMeBorder,
+    borderColor: colors.border,
   },
   text: {
-    fontSize: 15,
-    lineHeight: 21,
+    fontFamily: font,
+    fontSize: size.body,
+    lineHeight: 23,
     color: colors.text,
     ...(Platform.OS === 'web' ? ({ wordBreak: 'keep-all', overflowWrap: 'anywhere' } as object) : null),
   },
   big: { fontSize: 44, lineHeight: 54 },
   meta: { marginHorizontal: 5, alignItems: 'flex-start' },
   metaMe: { alignItems: 'flex-end' },
-  read: { fontSize: 10, color: colors.accent, fontWeight: '600' },
-  time: { fontSize: 10, color: colors.sub },
+  read: { fontFamily: font, fontSize: size.meta, color: colors.primaryText, fontWeight: '700' },
+  time: { fontFamily: font, fontSize: size.meta, color: colors.sub },
 });

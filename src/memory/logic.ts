@@ -143,6 +143,7 @@ export function recallAboutHer(store: MemoryStore, now: number, k = 5): Memory[]
     .filter((m) => now - m.seen < 120 * DAY);
 }
 
+// 기억 블록 (오디션 scripts/build-memory.ts용 — 앱은 ContextBudget.planContext가 같은 형식으로 조립)
 export function memoryNote(list: Memory[], lang: Lang): string {
   if (!list.length) return '';
   return [prompts.memory_label[lang], ...list.map((m) => `- ${m.text}`)].join('\n');

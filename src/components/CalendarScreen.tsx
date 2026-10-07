@@ -2,9 +2,10 @@
 // 직관·심플·아기자기: 날짜 톡 → ➕ → 스티커 고르고 한 줄 → 시간 칩 톡 → 끝. 앞날 일정은 남친이 그날 챙김(안부 예약)
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, font, radius, size } from '../theme';
 import { t, type Lang } from '../i18n';
-import { BackIcon } from '../icons';
+import { BackIcon, CloseIcon, NextIcon, PlusIcon } from '../icons';
+import { ScreenHeader } from './ScreenHeader';
 import { dayInfo, monthGrid, STICKERS, TIME_CHIPS, type CalData, type CalNote } from '../calendar';
 import { dayKey } from '../mood';
 import { addFollowup, eventName, listFollowups, removeFollowup } from '../proactive';
@@ -70,22 +71,16 @@ export function CalendarScreen({ lang, name, onClose }: Props) {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="back">
-          <BackIcon />
-        </Pressable>
-        <Text style={styles.title}>{t(lang, 'calTitle')}</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ScreenHeader title={t(lang, 'calTitle')} backLabel={t(lang, 'a11yBack')} onBack={onClose} />
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={styles.monthRow}>
-          <Pressable onPress={() => move(-1)} hitSlop={10}>
-            <Text style={styles.nav}>‹</Text>
+          <Pressable onPress={() => move(-1)} style={styles.nav} accessibilityRole="button" accessibilityLabel={t(lang, 'a11yPrev')}>
+            <BackIcon size={22} color={colors.primaryText} />
           </Pressable>
           <Text style={styles.month}>{t(lang, 'calMonth').replace('{y}', String(ym.y)).replace('{m}', String(ym.m + 1))}</Text>
-          <Pressable onPress={() => move(1)} hitSlop={10}>
-            <Text style={styles.nav}>›</Text>
+          <Pressable onPress={() => move(1)} style={styles.nav} accessibilityRole="button" accessibilityLabel={t(lang, 'a11yNext')}>
+            <NextIcon size={22} color={colors.primaryText} />
           </Pressable>
         </View>
 
@@ -102,7 +97,7 @@ export function CalendarScreen({ lang, name, onClose }: Props) {
             const mood = d.mood ? (d.mood.crisis || (d.mood.total >= 2 && d.mood.heavy / d.mood.total >= 0.5) ? '🩵' : '💗') : '';
             const on = date === sel;
             return (
-              <Pressable key={date} onPress={() => setSel(date)} style={[styles.cell, on && styles.cellOn]}>
+              <Pressable key={date} onPress={() => setSel(date)} style={[styles.cell, on && styles.cellOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
                 <Text style={[styles.num, date === today && styles.today, i % 7 === 0 && styles.sun]}>{Number(date.slice(8))}</Text>
                 <Text style={styles.marks}>{`${d.milestone ? '💝' : ''}${sticker}${mood}` || ' '}</Text>
               </Pressable>
@@ -122,15 +117,15 @@ export function CalendarScreen({ lang, name, onClose }: Props) {
 
             {(info.notes.length > 0 || info.events.length > 0) && <Text style={styles.section}>{t(lang, 'calPlans')}</Text>}
             {info.notes.map((n) => (
-              <Item key={n.id} icon={n.emoji} text={`${n.time ? `${n.time}  ` : ''}${n.title}`} onDelete={() => removeNote(n)} />
+              <Item key={n.id} lang={lang} icon={n.emoji} text={`${n.time ? `${n.time}  ` : ''}${n.title}`} onDelete={() => removeNote(n)} />
             ))}
             {info.events.map((f) => (
-              <Item key={f.id} icon="📌" text={`${f.event.timeKnown ? `${hhmm(f.event.start)}  ` : ''}${eventName(f, lang)}`} onDelete={() => removeFollowup(f.id).then(reload)} />
+              <Item key={f.id} lang={lang} icon="📌" text={`${f.event.timeKnown ? `${hhmm(f.event.start)}  ` : ''}${eventName(f, lang)}`} onDelete={() => removeFollowup(f.id).then(reload)} />
             ))}
 
             {info.memories.length > 0 && <Text style={styles.section}>{t(lang, 'calMemories')}</Text>}
             {info.memories.map((m) => (
-              <Item key={m.id} icon="💭" text={m.text} onDelete={() => deleteMemory(m.id).then(reload)} />
+              <Item key={m.id} lang={lang} icon="💭" text={m.text} onDelete={() => deleteMemory(m.id).then(reload)} />
             ))}
 
             {!info.notes.length && !info.events.length && !info.memories.length && !info.mood && !info.milestone && !adding && (
@@ -165,13 +160,13 @@ export function CalendarScreen({ lang, name, onClose }: Props) {
                   ))}
                 </View>
                 {sel >= today && <Text style={styles.care}>{t(lang, 'calWillCare')}</Text>}
-                <Pressable onPress={add} style={[styles.save, !title.trim() && { opacity: 0.4 }]}>
+                <Pressable onPress={add} disabled={!title.trim()} style={[styles.save, !title.trim() && styles.off]} accessibilityRole="button">
                   <Text style={styles.saveText}>{`${emoji} OK`}</Text>
                 </Pressable>
               </View>
             ) : (
-              <Pressable onPress={() => setAdding(true)} style={styles.plus} accessibilityLabel="add">
-                <Text style={styles.plusText}>＋</Text>
+              <Pressable onPress={() => setAdding(true)} style={styles.plus} accessibilityRole="button" accessibilityLabel={t(lang, 'a11yAdd')}>
+                <PlusIcon />
               </Pressable>
             )}
           </View>
@@ -181,13 +176,15 @@ export function CalendarScreen({ lang, name, onClose }: Props) {
   );
 }
 
-function Item({ icon, text, onDelete }: { icon: string; text: string; onDelete: () => void }) {
+// 지우기는 두 번 톡 (첫 톡 → "지울까?") — 기억 삭제는 AI 기억에서도 지워져 되돌릴 수 없음
+function Item({ lang, icon, text, onDelete }: { lang: Lang; icon: string; text: string; onDelete: () => void }) {
+  const [ask, setAsk] = useState(false);
   return (
     <View style={styles.item}>
       <Text style={styles.itemIcon}>{icon}</Text>
       <Text style={styles.itemText}>{text}</Text>
-      <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel="delete">
-        <Text style={styles.del}>✕</Text>
+      <Pressable onPress={() => (ask ? onDelete() : setAsk(true))} style={styles.del} accessibilityRole="button" accessibilityLabel={t(lang, ask ? 'delAsk' : 'del')}>
+        {ask ? <Text style={styles.delAsk}>{t(lang, 'delAsk')}</Text> : <CloseIcon />}
       </Pressable>
     </View>
   );
@@ -195,43 +192,42 @@ function Item({ icon, text, onDelete }: { icon: string; text: string; onDelete: 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12 },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text },
-  body: { padding: 16, paddingBottom: 40 },
-  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24, marginBottom: 10 },
-  nav: { fontSize: 26, color: colors.accent, paddingHorizontal: 6 },
-  month: { fontSize: 16, fontWeight: '700', color: colors.text },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#FFFFFF', borderRadius: 20, padding: 8 },
-  week: { width: '14.28%', textAlign: 'center', fontSize: 12, color: colors.sub, paddingVertical: 6 },
+  body: { paddingHorizontal: 16, paddingBottom: 48 },
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginVertical: 8 },
+  nav: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  month: { fontFamily: font, fontSize: size.title, fontWeight: '800', color: colors.text, minWidth: 120, textAlign: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: colors.surface, borderRadius: radius.card, padding: 8, borderWidth: 1, borderColor: colors.border },
+  week: { width: '14.28%', textAlign: 'center', fontFamily: font, fontSize: size.meta, fontWeight: '700', color: colors.sub, paddingVertical: 6 },
   cell: { width: '14.28%', aspectRatio: 0.9, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 6, borderRadius: 14 },
   cellOn: { backgroundColor: colors.bubbleBf },
-  num: { fontSize: 14, color: colors.text, width: 26, height: 26, lineHeight: 26, textAlign: 'center', borderRadius: 13, overflow: 'hidden' },
-  today: { backgroundColor: colors.accent, color: '#FFFFFF', fontWeight: '700' },
-  sun: { color: '#E5537A' },
+  num: { fontFamily: font, fontSize: size.small, color: colors.text, width: 28, height: 28, lineHeight: 28, textAlign: 'center', borderRadius: 14, overflow: 'hidden' },
+  today: { backgroundColor: colors.primary, color: colors.onPrimary, fontWeight: '800' },
+  sun: { color: colors.primaryText },
   marks: { fontSize: 10, marginTop: 2 },
-  card: { marginTop: 14, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16 },
-  day: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 6 },
-  line: { fontSize: 14, color: colors.text, marginTop: 4 },
-  section: { fontSize: 12, fontWeight: '700', color: colors.sub, marginTop: 14, marginBottom: 4 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, marginTop: 6, borderRadius: 14, backgroundColor: colors.bg },
+  card: { marginTop: 14, backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, borderWidth: 1, borderColor: colors.border },
+  day: { fontFamily: font, fontSize: size.title, fontWeight: '800', color: colors.text, marginBottom: 6 },
+  line: { fontFamily: font, fontSize: size.small, color: colors.text, marginTop: 4 },
+  section: { fontFamily: font, fontSize: size.meta, fontWeight: '800', color: colors.sub, marginTop: 16, marginBottom: 4, letterSpacing: 0.3 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingLeft: 12, marginTop: 6, borderRadius: 14, backgroundColor: colors.bg },
   itemIcon: { fontSize: 18 },
-  itemText: { flex: 1, fontSize: 14, color: colors.text },
-  del: { fontSize: 13, color: colors.sub },
-  empty: { fontSize: 14, color: colors.sub, marginTop: 8 },
-  plus: { alignSelf: 'center', marginTop: 14, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.bubbleBf, alignItems: 'center', justifyContent: 'center' },
-  plusText: { fontSize: 22, color: colors.accent, fontWeight: '700' },
+  itemText: { flex: 1, fontFamily: font, fontSize: size.small, color: colors.text, paddingVertical: 8 },
+  del: { minWidth: 44, height: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  delAsk: { fontFamily: font, fontSize: size.caption, fontWeight: '700', color: colors.danger },
+  empty: { fontFamily: font, fontSize: size.small, color: colors.sub, marginTop: 8 },
+  plus: { alignSelf: 'center', marginTop: 16, width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   add: { marginTop: 14, gap: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   stickers: { gap: 6, paddingVertical: 2 },
-  sticker: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  stickerOn: { backgroundColor: colors.bubbleBf, borderWidth: 2, borderColor: colors.accent },
+  sticker: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  stickerOn: { backgroundColor: colors.bubbleBf, borderWidth: 2, borderColor: colors.primary },
   stickerText: { fontSize: 20 },
-  input: { borderRadius: 16, backgroundColor: colors.bg, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15, color: colors.text },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.bg },
-  chipOn: { backgroundColor: colors.accent },
-  chipText: { fontSize: 13, color: colors.text },
-  chipTextOn: { color: '#FFFFFF', fontWeight: '700' },
-  care: { fontSize: 13, color: colors.accent },
-  save: { alignSelf: 'flex-end', paddingHorizontal: 18, paddingVertical: 9, borderRadius: 18, backgroundColor: colors.accent },
-  saveText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  input: { minHeight: 48, borderRadius: 16, backgroundColor: colors.bg, paddingHorizontal: 14, fontFamily: font, fontSize: size.body, color: colors.text },
+  chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.bg },
+  chipOn: { backgroundColor: colors.primary },
+  chipText: { fontFamily: font, fontSize: size.caption, color: colors.text },
+  chipTextOn: { color: colors.onPrimary, fontWeight: '700' },
+  care: { fontFamily: font, fontSize: size.caption, color: colors.primaryText },
+  save: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 22, backgroundColor: colors.primary },
+  off: { opacity: 0.35 },
+  saveText: { fontFamily: font, color: colors.onPrimary, fontWeight: '800', fontSize: size.small },
 });

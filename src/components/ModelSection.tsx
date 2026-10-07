@@ -1,7 +1,7 @@
 // 설정 화면의 AI 모델 영역: 상태, 다운로드/가져오기/삭제, 성능 수치.
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, font, radius, size } from '../theme';
 import { t, type Lang } from '../i18n';
 import { deleteEmbed, deleteModel, downloadModel, embedReady, gpuFriendly, importEmbedFromDevice, importModelFromDevice, MODEL, modelFileName, modelStatus, type ModelStatus } from '../model';
 import { gpuEnabled, setGpu, stats, unloadEmbed, unloadLlm } from '../llm';
@@ -125,19 +125,20 @@ export function ModelSection({ lang, onChanged }: { lang: Lang; onChanged: (s: M
 
 function Btn({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={styles.btn}>
-      <Text style={[styles.btnT, danger && { color: '#E5537A' }]}>{label}</Text>
+    <Pressable onPress={onPress} style={styles.btn} accessibilityRole="button">
+      <Text style={[styles.btnT, danger && styles.danger]}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: '#fff', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.divider, gap: 6 },
-  name: { fontSize: 15, fontWeight: '700', color: colors.text },
-  status: { fontSize: 13, color: colors.sub },
-  error: { fontSize: 12, color: '#E5537A' },
-  btn: { paddingVertical: 8 },
-  btnT: { fontSize: 14, color: colors.accent, fontWeight: '600' },
-  perf: { fontSize: 11, color: colors.sub, marginTop: 4 },
-  sub: { fontSize: 13, color: colors.sub, marginTop: 8 },
+  wrap: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 4 },
+  name: { fontFamily: font, fontSize: size.body, fontWeight: '800', color: colors.text },
+  status: { fontFamily: font, fontSize: size.caption, color: colors.sub },
+  error: { fontFamily: font, fontSize: size.meta, color: colors.danger },
+  btn: { minHeight: 44, justifyContent: 'center' },
+  btnT: { fontFamily: font, fontSize: size.small, color: colors.primaryText, fontWeight: '700' },
+  danger: { color: colors.danger },
+  perf: { fontFamily: font, fontSize: size.meta, color: colors.sub, marginTop: 4 },
+  sub: { fontFamily: font, fontSize: size.caption, color: colors.sub, marginTop: 8 },
 });

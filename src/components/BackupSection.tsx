@@ -1,7 +1,7 @@
 // 설정 > 백업: 비밀번호로 암호화한 백업 파일을 만들어 공유(Drive에 저장 등), 또는 백업 파일에서 복원.
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, font, radius, size } from '../theme';
 import { t, type Lang } from '../i18n';
 import { MIN_PASS } from '../backup';
 import { exportBackup, importBackup } from '../backupIO';
@@ -78,13 +78,13 @@ export function BackupSection({ lang, onRestored }: { lang: Lang; onRestored: ()
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: '#fff', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.divider, gap: 8 },
-  hint: { fontSize: 12, color: colors.sub, lineHeight: 17 },
-  input: { borderRadius: 10, borderWidth: 1, borderColor: colors.divider, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.text },
-  msg: { fontSize: 12, color: colors.text },
+  wrap: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 8 },
+  hint: { fontFamily: font, fontSize: size.caption, color: colors.sub, lineHeight: 19 },
+  input: { minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, paddingHorizontal: 14, fontFamily: font, fontSize: size.body, color: colors.text },
+  msg: { fontFamily: font, fontSize: size.caption, color: colors.text },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 },
-  btn: { paddingVertical: 6 },
-  btnT: { fontSize: 14, color: colors.accent, fontWeight: '600' },
-  off: { color: colors.divider },
-  danger: { color: '#E5537A' },
+  btn: { minHeight: 44, justifyContent: 'center' },
+  btnT: { fontFamily: font, fontSize: size.small, color: colors.primaryText, fontWeight: '700' },
+  off: { color: colors.sub, opacity: 0.5 },
+  danger: { color: colors.danger },
 });

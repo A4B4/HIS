@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Animated, Image, StyleSheet, Text } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { t, type Lang } from '../i18n';
+import { colors, font } from '../theme';
 
 // 앱을 켤 때 브랜드 인트로 (약 1.5초 후 사라짐). Android 12+ 시스템 스플래시는 아이콘+단색만 돼서 앱 안에서 보여 줌
-// 배경은 아이콘과 같은 핑크→라벤더 그라데이션 (assets/source/icon-render.cjs)
+// 배경은 로즈 그라데이션 (theme)
 const SHOW_MS = 1400;
 const FADE_MS = 400;
 
@@ -24,8 +25,8 @@ export function Intro({ lang, onDone }: { lang: Lang; onDone: () => void }) {
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
           <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#FFD3E6" />
-            <Stop offset="1" stopColor="#C7B2FF" />
+            <Stop offset="0" stopColor={colors.bg} />
+            <Stop offset="1" stopColor="#FDA4AF" />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#bg)" />
@@ -38,8 +39,8 @@ export function Intro({ lang, onDone }: { lang: Lang; onDone: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#E3C3F2' }, // 그라데이션이 그려지기 전 대비용
+  wrap: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bubbleBf }, // 그라데이션이 그려지기 전 대비용
   icon: { width: 112, height: 112, borderRadius: 28 },
-  title: { marginTop: 20, fontSize: 28, fontWeight: '800', color: '#7A4FD6' },
-  tagline: { marginTop: 8, fontSize: 15, color: '#7A4FD6', opacity: 0.85 },
+  title: { marginTop: 20, fontFamily: font, fontSize: 30, fontWeight: '800', color: colors.text },
+  tagline: { marginTop: 8, fontFamily: font, fontSize: 16, color: colors.text },
 });

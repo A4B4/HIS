@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { colors, font, radius, size } from '../theme';
+import { t, type Lang } from '../i18n';
 import { SendIcon, SmileIcon } from '../icons';
 
 // 이모티콘 입력판: 그녀가 자주 쓰는 이모지(앞) + 기본 이모지 + 문자 이모티콘. 누르면 입력창 끝에 붙음
@@ -9,13 +10,13 @@ const BASE_EMOJI = ['🥰', '😊', '🥺', '😂', '😭', '😘', '❤️', '�
 const TEXT_EMOTICONS = ['ㅎㅎ', 'ㅋㅋㅋ', 'ㅠㅠ', '^^', '♡', '~', '!!', '헤헤', '흥', '에휴'];
 
 interface Props {
-  placeholder: string;
+  lang: Lang;
   onSend: (text: string) => void;
   onTyping?: () => void;
   frequent?: string[]; // 그녀가 자주 쓰는 이모지
 }
 
-export function InputBar({ placeholder, onSend, onTyping, frequent = [] }: Props) {
+export function InputBar({ lang, onSend, onTyping, frequent = [] }: Props) {
   const [text, setText] = useState('');
   const [panel, setPanel] = useState(false);
   const submit = () => {
@@ -45,8 +46,8 @@ export function InputBar({ placeholder, onSend, onTyping, frequent = [] }: Props
         </ScrollView>
       )}
       <View style={styles.bar}>
-        <Pressable onPress={() => setPanel((p) => !p)} style={styles.tool} accessibilityLabel="emoticons" hitSlop={6}>
-          <SmileIcon color={panel ? colors.accent : undefined} />
+        <Pressable onPress={() => setPanel((p) => !p)} style={styles.tool} accessibilityRole="button" accessibilityLabel={t(lang, 'a11yEmoji')} accessibilityState={{ expanded: panel }}>
+          <SmileIcon color={panel ? colors.primaryText : undefined} />
         </Pressable>
         <TextInput
           style={styles.input}
@@ -55,14 +56,21 @@ export function InputBar({ placeholder, onSend, onTyping, frequent = [] }: Props
             setText(v);
             if (v) onTyping?.();
           }}
-          placeholder={placeholder}
+          placeholder={t(lang, 'placeholder')}
           placeholderTextColor={colors.sub}
           onSubmitEditing={submit}
           returnKeyType="send"
           multiline
           blurOnSubmit // web(react-native-web)은 submitBehavior 미지원
         />
-        <Pressable onPress={submit} style={[styles.send, !text.trim() && { opacity: 0.4 }]} accessibilityLabel="send">
+        <Pressable
+          onPress={submit}
+          disabled={!text.trim()}
+          style={[styles.send, !text.trim() && styles.sendOff]}
+          accessibilityRole="button"
+          accessibilityLabel={t(lang, 'a11ySend')}
+          accessibilityState={{ disabled: !text.trim() }}
+        >
           <SendIcon size={20} />
         </Pressable>
       </View>
@@ -71,31 +79,43 @@ export function InputBar({ placeholder, onSend, onTyping, frequent = [] }: Props
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'flex-end', padding: 8, gap: 6 },
-  tool: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    gap: 4,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  tool: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   input: {
     flex: 1,
-    maxHeight: 110,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    maxHeight: 120,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingTop: 11,
+    paddingBottom: 11,
     borderRadius: radius.input,
-    backgroundColor: colors.inputBg,
-    fontSize: 15,
+    backgroundColor: colors.bg,
+    fontFamily: font,
+    fontSize: size.body,
     color: colors.text,
   },
   send: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.accent,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  panel: { maxHeight: 190, borderTopWidth: 1, borderTopColor: colors.divider, backgroundColor: colors.inputBg },
+  sendOff: { opacity: 0.35 },
+  panel: { maxHeight: 200, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface },
   grid: { flexDirection: 'row', flexWrap: 'wrap', padding: 8, gap: 4 },
-  cell: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  textCell: { width: 'auto', paddingHorizontal: 10, backgroundColor: colors.bg },
+  cell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  textCell: { width: 'auto', paddingHorizontal: 12, backgroundColor: colors.bg },
   emoji: { fontSize: 26 },
-  textEmo: { fontSize: 15, color: colors.text },
+  textEmo: { fontFamily: font, fontSize: size.small, color: colors.text },
 });

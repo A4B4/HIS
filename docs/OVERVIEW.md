@@ -1,6 +1,6 @@
 # HIS — 한눈에 보기
 
-> 최종 갱신 2026-10-07 · 프롬프트 v10.5 + automaton 벤치마킹 · 테스트 97 · 모듈 60(순환 0)
+> 최종 갱신 2026-10-08 · 프롬프트 v10.7 · UI 로즈 리디자인 · 테스트 98 · 모듈 62(순환 0)
 > 상세 기록: [`WORKLOG.md`](../WORKLOG.md)(날짜별 전체 로그) · 흐름도: [`ARCHITECTURE.md`](ARCHITECTURE.md) · 설치: [`ANDROID.md`](ANDROID.md) · 측정: [`audition/RESULTS.md`](../audition/RESULTS.md)
 
 ## 1. 제품
@@ -8,6 +8,7 @@
 - 타겟 20~30대 여성 · 한국어/English/日本語 · Android 우선 (8GB+ RAM)
 - 모델 **Gemma-4-E4B Q4_K_M (4.6GB)** — 오디션으로 확정, 교체하지 않고 운영 최적화로 해결 (사용자 결정)
 - 성격: F 계열 MBTI 8종(기본 ENFJ), 이름 변경 가능. 그녀 이름으로 다정하게 부름(첫 대화에서 물어봄 / 설정 '나를 부르는 이름', 한국어 조사 자동 "지은아·수아야"). 대화창은 둘만의 공간(메타 UI는 설정으로)
+- 디자인(v10.8, ui-ux-pro-max): 로즈 팔레트(`src/theme.ts` 토큰 — 본문 대비 8.7·보조 5.8·버튼 4.7) + 둥근 글꼴 Nunito(한·일은 시스템 글꼴), SVG 아이콘, 터치 영역 44px, 화면 읽기 라벨 3언어, 동작 줄이기 존중. 아이콘·인트로도 로즈(`assets/source/icon-render.cjs`)
 
 ## 2. 기능
 | 영역 | 기능 |

@@ -55,3 +55,8 @@ test('fixTextingWords: no voice talk in a text chat', () => {
   assert.equal(fixTextingWords('목소리(글)에는 힘이 없어', 'ko'), '말투에는 힘이 없어');
   assert.equal(fixTextingWords('I can hear it in your voice', 'en'), 'I can hear it in your words');
 });
+
+test('finalizeReply hides a PLAN line that leaks into proactive messages', () => {
+  assert.equal(finalizeReply('', 'PLAN: need=connect move=listen\n오늘 면접 어땠어?', 'ko'), '오늘 면접 어땠어?');
+  assert.equal(finalizeReply('', '플랜 없이 그냥 말해', 'ko'), '플랜 없이 그냥 말해');
+});

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native';
 import { colors, radius } from '../theme';
 
 export function Typing() {
@@ -15,8 +15,15 @@ export function Typing() {
         ]),
       ),
     );
-    anims.forEach((a) => a.start());
-    return () => anims.forEach((a) => a.stop());
+    let alive = true;
+    // 동작 줄이기 설정이면 점을 움직이지 않음 (접근성)
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => alive && (reduce ? dots.forEach((v) => v.setValue(1)) : anims.forEach((a) => a.start())))
+      .catch(() => {});
+    return () => {
+      alive = false;
+      anims.forEach((a) => a.stop());
+    };
   }, [dots]);
   return (
     <View style={styles.row}>
@@ -44,5 +51,5 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 4,
   },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.secondary },
 });
