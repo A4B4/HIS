@@ -19,9 +19,14 @@ def need_table(lang):
     return "[How to respond for each need]\n" + "\n".join(f"- {n}: {PROMPTS['stances'][n][lang]}" for n in NEEDS)
 
 
+def plan_rules():
+    # 앱과 같이 system에 (persona.planRules, v10.7 — 매 턴 계산 토큰 절감)
+    return PROMPTS["plan_rules"].replace("{needs}", "|".join(NEEDS))
+
+
 def plan_block(hints):
-    # 앱과 같은 지시문 (src/prompts.json plan_instruction)
-    return "[Before replying — this block is not from her]\n" + PROMPTS["plan_instruction"].replace("{needs}", "|".join(NEEDS)).replace("{hints}", hints)
+    # 앱과 같은 지시문 (src/prompts.json plan_instruction — 형식 한 줄 + 단서)
+    return "[Before replying — this block is not from her]\n" + PROMPTS["plan_instruction"].replace("{hints}", hints)
 
 
 def main():
@@ -53,7 +58,7 @@ def main():
             k, lang = c["key"], c["lang"]
             sn, rp = sense[k], reply[k]
             msgs = [dict(m) for m in rp["messages"]]
-            msgs[0]["content"] += "\n\n" + need_table(lang)
+            msgs[0]["content"] += "\n\n" + need_table(lang) + "\n" + plan_rules()
             hints = f"need probably {sn['rulesNeed']}" if not sn["judge"] else "need unclear"
             if re.search(r"[?？]", c["text"]):
                 hints += "; she asked a question"

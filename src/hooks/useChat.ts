@@ -45,6 +45,9 @@ const stillTalking = (list: Msg[]) => {
 };
 const uid = () => Math.random().toString(36).slice(2);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// 읽음·고민·타이핑 연출 대기: 그녀가 화면을 보고 있을 때만. 앱을 떠나 있으면 바로 (진단 1008: 연출 대기 중 앱이 멈춰
+// 답장 말풍선 사이가 4시간 벌어지고, 3분 유지 서비스가 끝나기 전에 답장·알림을 못 보냄)
+const paced = (ms: number) => (AppState.currentState === 'active' ? wait(ms) : Promise.resolve());
 
 // 마지막 사용자 메시지 id (답장 대상 추적)
 function lastUserId(list: Msg[]): string | undefined {
@@ -97,14 +100,14 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
     for (let i = 0; i < parts.length; i++) {
       while (composing()) await wait(300); // 그녀가 입력 중이면 말풍선도 기다림 — 말 끊지 않기 (사용자 요청: 답이 너무 빨리 들이닥침)
       setTyping(true);
-      await wait(plan.typing[i]);
+      await paced(plan.typing[i]);
       while (composing()) {
         hideUnlessPeek();
         await wait(300);
       }
       setTyping(false);
       push({ id: uid(), sender: 'bf', text: parts[i], ts: Date.now(), ...(userText ? {} : { proactive: true }) });
-      await wait(plan.gaps[i]);
+      await paced(plan.gaps[i]);
     }
     // 앱을 보고 있지 않으면 메신저처럼 알림 (같은 알림을 최신 답장으로 덮어씀)
     if (AppState.currentState !== 'active' && parts.length) {
@@ -191,7 +194,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         const { engine: eng, lang: l, type: ty } = opts.current;
         const userText = unansweredText(msgsRef.current, answered.current) || unansweredText(msgsRef.current.slice(-1));
         const pre = planPacing(userText, [], Math.random, sense(userText).intensity);
-        await wait(pre.read);
+        await paced(pre.read);
         commit(msgsRef.current.map((m) => (m.sender === 'me' && !m.read ? { ...m, read: true } : m)));
         const history = msgsRef.current;
         const target = lastUserId(history);
@@ -267,7 +270,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         }
         regen = 0;
         answered.current = target;
-        if (!lead) await wait(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
+        if (!lead) await paced(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
         setTyping(false);
         await sendBursts(lead ? withoutLead(text, lead) : text, userText);
         const first = msgsRef.current.find((m) => m.sender === 'bf' && m.ts > sentAt);

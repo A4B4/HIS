@@ -52,12 +52,16 @@ export function systemPrompt(lang: Lang, type: MbtiType, name = ''): string {
   const k = koCall(herName);
   let her = herName ? (prompts.her_name as Record<Lang, string>)[lang].replace(/\{name\}/g, herName).replace('{voc}', k.voc).replace('{subj}', k.subj) : '';
   if (herName === '자기') her = her.replace(/\s*"자기"는 가끔만\.$/, ''); // 이름 대신 '자기'를 골랐으면 "가끔만"과 충돌 (실기기: 한 번도 안 부름)
-  return [base[lang], types[type].prompt[lang], n, her, needTable(lang)].filter(Boolean).join('\n');
+  return [base[lang], types[type].prompt[lang], n, her, needTable(lang), planRules].filter(Boolean).join('\n');
 }
 
 // 욕구별 대응법 — 모델이 판단 한 줄(PLAN)로 욕구를 고른 뒤 따르는 표. system에 고정 → KV 캐시라 매 턴 비용 없음 (v10 자율 판단)
 const needTable = (lang: Lang) =>
   [(prompts.need_table_label as Record<Lang, string>)[lang], ...prompts.need_order.map((n) => `- ${n}: ${(prompts.stances as Record<string, Record<Lang, string>>)[n][lang]}`)].join('\n');
+
+// 판단 한 줄(PLAN) 규칙도 system(캐시)에 — 판단 블록에 두면 매 턴 ~180토큰을 새로 계산 (진단 1008: 프롬프트 20~28tok/s → 턴마다 6~9초)
+// 판단 블록엔 형식 한 줄 + 규칙 단서만 (CognitiveRegulator.selfPlanNote)
+const planRules = prompts.plan_rules.replace('{needs}', prompts.need_order.join('|'));
 
 // 이름 부르기 박자: 최근 남친 말풍선 6개에 이름이 없으면 이번 답장에서 부르게 (4B는 system의 '자주 불러'를 거의 안 지킴 — 진단 5차 25턴 0회)
 export function callNameLine(lang: Lang, recentBf: string[]): string {

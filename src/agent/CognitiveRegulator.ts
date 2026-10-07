@@ -77,7 +77,7 @@ export function selfPlanNote(s: Strategy, m: Momentum, flow: TopicFlow, lang: La
     m.carry && 'she was upset just before (see note above)',
     ...extra,
   ].filter(Boolean);
-  const plan = prompts.plan_instruction.replace('{needs}', prompts.need_order.join('|')).replace('{hints}', hints.join('; '));
+  const plan = prompts.plan_instruction.replace('{hints}', hints.join('; ')); // 규칙 본문은 system (persona.planRules)
   return block(forced ? s.stance : null, keys, lang, m.carry ?? flow.anchor, plan); // anchor: 화제 전환 챙기기 / 논란 후 복귀할 화제
 }
 
