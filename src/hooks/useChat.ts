@@ -24,8 +24,11 @@ import { shotsByLang, toggleFavorite, type Favorite } from '../favorites';
 import { styleNote } from '../style';
 import { addTrace, clearTrace, patchLastTrace } from '../trace';
 import { beginKeepAlive, endKeepAlive } from '../keepAlive';
-import { clearMemory, loadMemory, loadVectors, markAsked, reflectPending } from '../memory/store';
-import { ABOUT_HER, recallAboutHer, recallMemories, threadNote, threadToAsk } from '../memory/logic';
+import { clearMemory, loadMemory, loadVectors, markAsked, markRecall, reflectPending } from '../memory/store';
+import { ABOUT_HER, recallAboutHer, recallMemories, threadNote, threadToAsk, usedIn } from '../memory/logic';
+import { TIER_LIMITS } from '../agent/DeviceTier';
+import { sessionBrief } from '../agent/SessionBrief';
+import { refreshTier } from '../device';
 
 const SILENCE_MS = 3 * 60 * 60 * 1000; // 3시간 무응답 시 선톡
 const IDLE_REFLECT_MS = 10 * 60_000; // 대화가 10분 멈추면 기억 돌아보기 (90초였을 때 쉴 때마다 1분 가까이 CPU 풀가동 → 발열·배터리)
@@ -217,9 +220,15 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         const context = contextCandidates(recalled, moodPattern(moodLogs, t0), styleNote(history, l), l);
         // 지각 → 판단 → 실행 (src/agent)
         // 캘린더의 오늘·내일 일정 → 남친이 알고 챙김 (전날 응원·당일 안부)
-        const agenda = agendaLine({ notes: await loadCalendar(), followups: await listFollowups(), memories: [], mood: [], since: null }, t0, l, (f) => eventName(f, l));
+        const today = agendaLine({ notes: await loadCalendar(), followups: await listFollowups(), memories: [], mood: [], since: null }, t0, l, (f) => eventName(f, l));
+        // 오랜만에(3시간+) 말을 걸면 그 턴에 한 번: 우리 노트 + 지난 대화 (템플릿, 추론 없음)
+        const agenda = [today, sessionBrief(history, store, (await loadRelationship()).since, t0)].filter(Boolean).join('\n');
+        // 기기 티어: 뜨겁거나 배터리 부족이면 맥락 예산·답장 길이를 줄임 (llm.ts가 같은 티어로 n_predict)
+        const tier = await refreshTier();
+        const pf = getPerf();
+        const perf = { ...pf, promptTps: pf.promptTps * TIER_LIMITS[tier].budget };
         // 별도 LLM 판단 호출 없음(aiSense false): v10은 답장 첫 줄 PLAN으로 스스로 판단 — 진단 1006-1725: 판단 1회 66초(대기·로드 포함)
-        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), false, context, getPerf(), onFirst, lessons.current, agenda);
+        const turn = () => runTurn(eng, history, userText, l, ty, new Date(), false, context, perf, onFirst, lessons.current, agenda);
         // 실패하면 한 번 더 (첫 테스트: 모델 준비 전 실패 → 같은 임시 답장 3연속)
         const text = await turn()
           .catch(async (e) => {
@@ -230,12 +239,15 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
           })
           .then((r) => {
             saveMood(logTurn(moodLogs, r.momentum, t0)); // 감정 흐름 기록 (화면엔 표시 안 함)
+            const usedIds = recalled.filter((m) => usedIn(m, r.text)).map((m) => m.id); // 꺼낸 기억이 답장에 쓰였는지 (회상 효과)
+            markRecall(recalled.map((m) => m.id), usedIds).catch(() => {});
             stats.ctx = `${r.plan.used}/${r.plan.budget}tok${r.plan.dropped ? ` -${r.plan.dropped}` : ''}`;
             const judged = (stats.judgeCount ?? 0) > judgesBefore;
             addTrace({
               ts: t0, lang: l, need: r.momentum.need, source: r.momentum.source, stance: r.strategy.stance, directives: r.strategy.directives, move: r.strategy.move,
               judged, judgeMs: judged ? stats.judgeMs : undefined, promptTokens: stats.promptTokens, promptMs: stats.promptMs,
               tokPerSec: stats.tokPerSec, predicted: stats.predicted, ctx: stats.ctx, turnMs: Date.now() - t0,
+              tier, ...(recalled.length ? { recall: `${usedIds.length}/${recalled.length}` } : {}), ...(r.loop ? { loop: r.loop } : {}),
             });
             return r.text;
           })

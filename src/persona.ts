@@ -36,6 +36,9 @@ export function setHerName(n: string) {
   herName = n.trim();
 }
 
+// 그녀를 부르는 말 ("지은", "지은아") — 답장 첫마디로 반복돼도 괜찮은 것 (LoopDetector 예외)
+export const herCalls = () => (herName ? [herName, koCall(herName).voc] : []);
+
 // 한국어 부르는 꼴: 받침 있으면 "지은아"/"지은이", 없으면 "수아야"/"수아". 4B 모델이 조사를 자주 틀려 코드로 계산
 export function koCall(name: string): { voc: string; subj: string } {
   const c = name.charCodeAt(name.length - 1) - 0xac00;

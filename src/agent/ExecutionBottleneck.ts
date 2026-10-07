@@ -6,7 +6,8 @@ import prompts from '../prompts.json';
 import { dropAdvice, dropQuestions, dropRepeatProbe, dropRepeats, dropStockRepeats, sentenceList, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
-import { callNameLine, type MbtiType } from '../persona';
+import { callNameLine, herCalls, type MbtiType } from '../persona';
+import { breakLoop, headOf, loopCheck } from './LoopDetector';
 import { lessonHints, strictQuestions, type Lessons } from '../lessons';
 import { ABOUT_HER } from '../memory/logic';
 import { NEEDS, sense, withInertia, type Momentum, type Need } from './MomentumSensor';
@@ -21,6 +22,7 @@ export interface Turn {
   strategy: Strategy;
   plan: ContextPlan;
   streamed?: string; // 생성 중 먼저 보낸 첫 문장
+  loop?: string; // 반복 틀 경고·차단 (진단)
 }
 
 
@@ -53,12 +55,13 @@ export async function runTurn(
   const forced = rulesStrategy.stance === 'crisis' || rulesStrategy.stance === 'space' || !!momentum.sensitive; // 안전: 규칙 고정
   const cands: Candidate[] = rulesStrategy.stance === 'crisis' ? [] : typeof context === 'string' ? (context ? [{ text: context, priority: 1 }] : []) : context;
   const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
+  const loop = loopCheck(history, lang, herCalls()); // 같은 첫마디·끝말 2연속 → 경고, 3연속 → 이번 답장에서 뺌 / 존댓말 이탈 → 경고
   // 지금 시각 (진단 6차: 저녁 8시에 "혹시 아침 일찍 가려고?") + 한동안 이름을 안 불렀으면 이번에 부르기
   const clock = `${NOW_LABEL[lang]} ${prompts.weekdays[lang][now.getDay()]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   // 대화 공백: 지난 대화와 3시간+ 떨어졌으면 옛 화제를 잇지 말고 지금 말에 답하게 (진단 8차: 아침 "일어났니"에 전날 밤 찜질 얘기)
   const gapH = i > 0 && i < history.length ? (history[i].ts - history[i - 1].ts) / 3_600_000 : 0;
   const gapHint = gapH >= 3 ? [`${Math.floor(gapH)} hours passed since your last talk: reply to what she says now, don't continue the old topic`] : [];
-  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), [...gapHint, ...lessonHints(lessons, now.getTime())]);
+  const note = selfPlanNote(rulesStrategy, momentum, flow, lang, !needsJudge(momentum), [...gapHint, ...lessonHints(lessons, now.getTime()), ...loop.hints]);
   // 직전에 물었음 — "질문 많아"를 2번+ 들었으면 최근 말풍선 6개 중 질문이 있어도 (이번엔 묻지 않고 들어 주기)
   const askedRecently = !!flow.asked || (strictQuestions(lessons, now.getTime()) && recentBf.slice(-6).some((t) => /[?？]/.test(t)));
   // 그녀가 자기에 대해 물으면 기억은 예산과 무관하게 꼭 넣음 (빠지면 막연한 답 → "회피하시남")
@@ -87,7 +90,7 @@ export async function runTurn(
         if (!p) return; // 판단 줄을 아직 쓰는 중
         const s = firstSentence(p.body);
         const mv = finalMove(p.move);
-        if (s && sentenceOk(s, evidence, recentBf, lang) && !((silent(mv) || mv === 'answer') && /[?？]/.test(s))) {
+        if (s && sentenceOk(s, evidence, recentBf, lang) && !((silent(mv) || mv === 'answer') && /[?？]/.test(s)) && !(loop.head && headOf(s) === loop.head)) {
           streamed = s;
           onFirst(s);
         }
@@ -111,10 +114,11 @@ export async function runTurn(
   const advised = dropStockRepeats(heavy ? dropAdvice(cleaned, userText) : cleaned, recentBf); // 힘든 얘기엔 묻지 않은 조언 빼기 + 상투 위로 반복 빼기
   // 답하기인데 첫 문장부터 되물으면(회피) 질문을 빼고 답만 — 답이 없으면 그대로
   const dodging = move === 'answer' && /[?？]/.test(sentenceList(advised)[0] ?? '');
-  const text = noQuestion || dodging ? dropQuestions(advised) : advised;
+  const text = breakLoop(noQuestion || dodging ? dropQuestions(advised) : advised, loop);
   if (!text.trim() && !streamed) throw new Error('empty reply');
   if (looksGarbled(text, lang)) throw new Error('garbled reply'); // 깨진 출력은 보내지 않음 → 호출부가 다시 시도 // 실기기: 빈 말풍선 → 호출부가 다시 시도
-  return { text, momentum: decided, strategy, plan, streamed };
+  const loopNote = loop.hints.length ? [loop.head ? `cut-head:${loop.head}` : '', loop.tail ? `cut-tail:${loop.tail}` : '', loop.drift ? 'drift' : 'warn'].filter(Boolean).join(' ') : '';
+  return { text, momentum: decided, strategy, plan, streamed, ...(loopNote ? { loop: loopNote } : {}) };
 }
 
 // 모델 출력 첫 줄의 판단("PLAN: need=comfort move=listen")을 읽고 떼어 냄. 스트리밍 중 아직 쓰는 중이면 null

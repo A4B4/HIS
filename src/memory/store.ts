@@ -5,9 +5,11 @@ import type { Msg } from '../logic';
 import type { MbtiType } from '../persona';
 import prompts from '../prompts.json';
 import * as kv from '../kv';
-import { emptyStore, mergeMemories, type MemoryStore } from './logic';
+import { emptyStore, mergeMemories, noteRecall, type MemoryStore } from './logic';
 import { buildReflectMessages, dropChatMeta, dropShotEchoes, isChatMeta, parseReflection, pendingMsgs } from './reflect';
 import { quantize, staleIds, type VecMap } from './vectors';
+import { canReflect } from '../agent/DeviceTier';
+import { refreshTier } from '../device';
 
 const KEY = 'fbf.memory.v1';
 const MIN_PENDING = 6; // 몇 마디로는 돌아보지 않음 (배터리)
@@ -70,6 +72,12 @@ export async function markAsked(id: string, now = Date.now()): Promise<void> {
   await saveMemory({ ...s, items: s.items.map((m) => (m.id === id ? { ...m, askedAt: now } : m)) });
 }
 
+// 이번 답장에 꺼낸 기억 / 실제로 쓰인 기억 기록 (회상 효과)
+export async function markRecall(recalled: string[], used: string[]): Promise<void> {
+  if (!recalled.length) return;
+  await saveMemory(noteRecall(await loadMemory(), recalled, used));
+}
+
 let running = false;
 
 // 밀린 대화 돌아보기. 성공 시 저장소 갱신 후 true. 답장이 시작되면 llm.ts가 중단시킴 → 다음 기회에 다시.
@@ -77,6 +85,8 @@ export async function reflectPending(engine: Engine, msgs: Msg[], lang: Lang, ty
   if (running || !engine.structured) return false;
   running = true;
   try {
+    await refreshTier();
+    if (!canReflect()) return false; // 뜨겁거나 배터리 부족 → 미룸 (대화는 reflectedUpTo 뒤에 그대로 남아 다음에 이어서)
     const store = await loadMemory();
     const pending = pendingMsgs(msgs, store);
     if (pending.length < MIN_PENDING) return false;

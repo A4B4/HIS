@@ -186,7 +186,12 @@ export function cleanModelText(text: string): string {
   return t.replace(/<\|?[a-z_]+\|?>/g, '').replace(/\*\*/g, '').trim(); // 문자 대화에 마크다운 굵게 없음
 }
 
-// 비서 모드 감지: 페르소나를 잃고 프롬프트를 '분석'하는 출력. 남친 말투엔 나올 일 없는 표지만 (오탐 = 재계산 비용)
+// 입력 정화 (automaton injection-defense 참고): 그녀 말·기억·캘린더 글에 채팅 템플릿 특수 토큰(<start_of_turn>·<|turn>·<eos> 등)이
+// 섞이면 토크나이저가 진짜 턴 경계로 읽어 대화 형식이 깨짐 → 프롬프트에 넣기 전에 제거. ZWJ는 이모지 조합에 쓰여 남김
+const SPECIAL = /<\|[^<>\n]{0,40}>|<[^<>\n]{0,40}\|>|<\/?(start_of_turn|end_of_turn|start_of_image|end_of_image|bos|eos|pad|unk|mask)>/gi;
+export const stripSpecial = (text: string) => text.replace(SPECIAL, '').replace(/[​﻿\0]/g, '');
+
+// 비서 모드 감지:페르소나를 잃고 프롬프트를 '분석'하는 출력. 남친 말투엔 나올 일 없는 표지만 (오탐 = 재계산 비용)
 // 실기기 진단 4차: 깨진 KV 캐시 → "제가 이해한 바는, 사용자가…", "[이어가기] 그녀가 방금 한 말의…"(지침 누출)
 const ASSISTANT = /사용자|ユーザー|\bthe user\b|\bas an AI\b|language model|언어 ?모델|^\s*\[[^\]\n]{1,12}\]/im;
 export const offPersona = (text: string) => ASSISTANT.test(text);

@@ -9,6 +9,7 @@ import { cleanModelText, looksGarbled, offPersona } from './guard';
 import { dropSession, embedPath, embedReady, gpuFriendly, modelFileName, modelPath, sessionPath } from './model';
 import type { MbtiType } from './persona';
 import { DEFAULT_PERF, updatePerf, type Perf } from './agent/ContextBudget';
+import { getTier, TIER_LIMITS } from './agent/DeviceTier';
 
 type LlamaContext = import('llama.rn').LlamaContext;
 
@@ -263,7 +264,7 @@ export function createLlamaEngine(name: () => string): Engine {
       };
       const res = await run((c) => c.completion({
         messages: buildMessages(history, lang, type, name(), note),
-        n_predict: 160, // 답장은 2~4문장(보통 40~120토큰) — 최악의 경우 생성 시간·발열 상한
+        n_predict: TIER_LIMITS[getTier()].nPredict, // 답장은 2~4문장(보통 40~120토큰) — 최악의 경우 생성 시간·발열 상한 (뜨겁거나 배터리 부족이면 더 짧게)
         temperature: 0.7,
         top_p: 0.9,
         stop: STOP,
@@ -276,7 +277,7 @@ export function createLlamaEngine(name: () => string): Engine {
         tokPerSec: Math.round(t.predicted_per_second * 10) / 10,
         predicted: t.predicted_n,
       });
-      learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms });
+      learnPerf({ promptTokens: t.prompt_n, promptMs: t.prompt_ms, genTps: t.predicted_per_second, predicted: t.predicted_n });
       // 종료 사유 (진단): 빈 답장이면 원인 구분 — 컨텍스트 가득·중단·잘림
       stats.finish = [res.context_full && 'context_full', res.interrupted && 'interrupted', res.truncated && 'truncated'].filter(Boolean).join(',') || undefined;
       const out = cleanModelText(res.text);

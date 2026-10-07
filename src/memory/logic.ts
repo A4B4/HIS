@@ -18,6 +18,8 @@ export interface Memory {
   seen: number; // 마지막으로 언급/갱신
   open?: boolean; // thread: 아직 결말 안 남
   askedAt?: number; // thread: 먼저 안부 물은 시각
+  recalled?: number; // 답장 맥락으로 꺼낸 횟수
+  used?: number; // 그중 답장에 실제로 녹아든 횟수 (주제어가 답장에 나옴)
 }
 
 export interface MemoryStore {
@@ -101,14 +103,29 @@ export function scoreMemory(m: Memory, text: string, now: number): number {
   return keyHit + Math.min(overlap, 3) * 0.6 + m.weight * 0.3 + (m.open ? 0.5 : 0) - age * 0.5;
 }
 
+// 회상 효과 (automaton retrieval feedback 참고): 꺼낸 기억이 답장에 실제로 쓰였는지 → 자주 쓰이면 앞으로, 4번 넘게 꺼내도 한 번도 안 쓰였으면 뒤로
+export const usedIn = (m: Memory, reply: string) => keyMatch(m.key, reply) >= 2.5;
+export function recallBonus(m: Memory): number {
+  const r = m.recalled ?? 0;
+  const u = m.used ?? 0;
+  return Math.min(u, 5) * 0.1 - (r >= 4 && u === 0 ? 0.5 : 0);
+}
+export function noteRecall(store: MemoryStore, recalled: string[], used: string[]): MemoryStore {
+  if (!recalled.length) return store;
+  return {
+    ...store,
+    items: store.items.map((m) => (recalled.includes(m.id) ? { ...m, recalled: (m.recalled ?? 0) + 1, used: (m.used ?? 0) + (used.includes(m.id) ? 1 : 0) } : m)),
+  };
+}
+
 // 지금 메시지와 관련 있는 기억 최대 k개. 주제어가 나오거나 내용이 충분히 겹칠 때만 (억지 회상 방지)
 // sem: 임베딩 모델이 있으면 질의 벡터 + 기억 벡터 → 뜻이 비슷하면 가산 ("그 사람" → 팀장)
 export function recallMemories(store: MemoryStore, text: string, now: number, k = 3, sem?: { q: number[]; vecs: VecMap }): Memory[] {
   const bonus = (m: Memory) => (sem?.vecs[m.id] ? semanticBonus(cosine(sem.q, dequantize(sem.vecs[m.id].v))) : 0);
   return store.items
     .map((m) => ({ m, s: scoreMemory(m, text, now) + bonus(m) }))
-    .filter((x) => x.s >= 3)
-    .sort((a, b) => b.s - a.s)
+    .filter((x) => x.s >= 3) // 관련성 문턱은 그대로, 순서만 회상 효과로 조정
+    .sort((a, b) => b.s + recallBonus(b.m) - (a.s + recallBonus(a.m)))
     .map((x) => x.m)
     .filter((m, i, all) => all.findIndex((o) => o.text === m.text) === i) // 같은 문장(사람+고리로 중복 저장) 한 번만
     .slice(0, k);

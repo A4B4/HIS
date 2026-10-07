@@ -9,10 +9,12 @@ import { MODEL, modelStatus, embedReady, modelFileName } from './model';
 import { loadTrace } from './trace';
 import { loadLessons, loadMsgs, loadSettings } from './storage';
 import { loadMemory } from './memory/store';
+import { getTier, tierLog } from './agent/DeviceTier';
 
 export async function exportDiagnostics(): Promise<void> {
   const msgs = await loadMsgs();
   const mem = await loadMemory();
+  const trace = await loadTrace();
   const data = {
     exportedAt: new Date().toISOString(),
     prompt: prompts.version,
@@ -21,8 +23,10 @@ export async function exportDiagnostics(): Promise<void> {
     userName: (await loadSettings()).userName, // 이름 부르기 확인용
     perf: getPerf(),
     stats,
-    trace: await loadTrace(),
-    memory: { items: mem.items.length, open: mem.items.filter((m) => m.kind === 'thread' && m.open).length, list: mem.items.map((m) => `${m.kind}:${m.key} — ${m.text}`) },
+    trace,
+    tier: { now: getTier(), log: tierLog() }, // 기기 티어 전환 기록 (발열·배터리)
+    recallPrecision: precision(trace), // 꺼낸 기억 중 답장에 쓰인 수 / 꺼낸 수 (최근 100턴)
+    memory: { items: mem.items.length, open: mem.items.filter((m) => m.kind === 'thread' && m.open).length, list: mem.items.map((m) => `${m.kind}:${m.key} — ${m.text}${m.recalled ? ` (${m.used ?? 0}/${m.recalled})` : ''}`) },
     lessons: await loadLessons(), // 자기 교정 기억 (그녀가 불만을 보인 종류·횟수)
     chat: msgs.slice(-150).map((m) => ({ t: new Date(m.ts).toISOString(), s: m.sender, text: m.text, ...(m.liked ? { liked: true } : {}), ...(m.proactive ? { proactive: true } : {}) })),
   };
@@ -34,4 +38,14 @@ export async function exportDiagnostics(): Promise<void> {
   } finally {
     await FileSystem.deleteAsync(path, { idempotent: true });
   }
+}
+
+function precision(trace: { recall?: string }[]): string | undefined {
+  let used = 0;
+  let total = 0;
+  for (const t of trace) {
+    const [u, n] = (t.recall ?? '').split('/').map(Number);
+    if (n) [used, total] = [used + u, total + n];
+  }
+  return total ? `${used}/${total}` : undefined;
 }

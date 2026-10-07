@@ -18,6 +18,9 @@ export interface TraceEntry {
   turnMs: number; // 읽음 후 답장 텍스트 완성까지 (임베딩·판단·생성 포함)
   firstBubbleMs?: number; // 그녀가 보낸 순간 → 첫 말풍선 (타이핑 연출 포함)
   error?: string;
+  tier?: string; // 기기 티어 (normal·low·critical)
+  recall?: string; // 답장에 쓰인 기억 / 꺼낸 기억
+  loop?: string; // 반복 틀 경고·차단
 }
 
 const MAX = 100;

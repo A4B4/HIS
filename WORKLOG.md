@@ -239,3 +239,15 @@
 4. 기능 후보: 대화 가져오기 UI(chatimport 파서 완성), 위젯, P4 임계값 실측
 5. 리팩토링: useChat 분리(선톡/기억 정리/답장), llm.ts 분리, storage 도메인별
 6. (선택) 앱 무결성 모듈, Expo Router 전환
+
+- 2026-10-06: **자비스급 격차 메우기 Phase 1 완료**. 분석 문서 `JARVIS_GAP_ANALYSIS.md` 작성 (8개 영역 진단 ★~★★★★☆, 우선순위 3단계). Phase 1 실행: ① **correction 의도 추가** (MomentumSensor·CognitiveRegulator·prompts.json) — "아니야 그게 아니라" 신호 감지 → 바로잡고 재답변 지침, ② **agenda 확인** — 이미 내일 일정도 인지 중 (완료 상태). 테스트 91개 통과. 다음: Phase 1 나머지 2개(명절 인지·기억 추출 개선) → Phase 2 구조 확장(다층 회상·주간 패턴·제안 모드).
+
+- 2026-10-07: 외부 벤치마킹 `Conway-Research/automaton`(자율 생존 에이전트, 클라우드·지갑·자기복제) 검토. 그대로 쓸 건 없음(서버·모델 라우팅·복제는 온디바이스/E4B 고정 원칙과 충돌). 차용 후보: ① 생존 티어 → **발열·배터리 티어**(normal/low/critical: n_predict·돌아보기·선톡 축소, 전환 기록 — 현재 배터리/발열 감지 없음, reflectMs 발열 TODO와 직결) ② loop-detector **경고→강제 2단계**(같은 행동 패턴 3턴 반복 시 다음 턴 지침, 무시하면 코드 차단) ③ retrieval feedback(**회상 기억이 답장에 실제 쓰였는지** 측정 → used 카운트로 점수 가산·진단에 회상 정밀도) ④ SOUL.md(**관계 노트**: 돌아보기가 섹션별 갱신, 크기 제한·검증, 원래 페르소나와 정렬 점수로 페르소나 이탈 감지) ⑤ injection 정리(그녀 입력·기억에서 `<start_of_turn>`·`<end_of_turn>`·`<|…|>` 제거 — 현재 없음) ⑥ 세션 요약(추론 없는 템플릿 요약 → "어제 우리" 연속성). 미구현, 사용자 선택 대기
+- 2026-10-07: **automaton 벤치마킹 구현 v10.6** (사용자: 효과 있을 부분 전부). 원본 소스(`memory/*`·`soul/*`·`agent/loop-detector`·`survival/low-compute`) 읽고 HIS에 맞게 축소. 추가 추론 호출 0.
+  ① **입력 정화** `guard.stripSpecial`: 채팅 템플릿 특수 토큰(`<start_of_turn>`·`<|…>`·`<…|>`·`<eos>` 등)·제로폭 문자 제거(ZWJ는 이모지라 유지) → `buildMessages`(대화·판단 블록 = 기억·캘린더 포함)·`buildReflectMessages` 적용
+  ② **기기 티어** `agent/DeviceTier`+`device.ts`(expo-battery 추가 — **네이티브 모듈이라 새 빌드 필요**): normal / low(배터리 ≤30%·절전·생성 속도 <70%) / critical(≤15%·속도 <50%). 발열은 API가 없어 **생성 속도 ÷ 평소 최고치**로 추정(Perf.genTps·genBase·genN, 20토큰+ 생성 5표본 후). low/critical: n_predict 160→150/130, 맥락 예산 ×0.7/×0.5, **기억 정리는 normal만(low는 충전 중만)** — 미룬 대화는 reflectedUpTo 뒤에 남아 다음에 이어서. 전환 기록 → 진단 `tier.log`, 턴별 `trace.tier`
+  ③ **반복 틀 감지** `agent/LoopDetector`(경고→강제 2단계): 최근 남친 답장(연속 말풍선=1개)이 같은 첫마디/끝말 2연속 → 판단 블록에 경고, 3연속(경고 무시) → 첫마디 제거/마지막 문장 제거(남는 게 없으면 그대로), 스트리밍 첫 문장도 그 첫마디면 안 보냄. 그녀 이름 부르기(`persona.herCalls`)는 예외. **말투 이탈**(존댓말 어미·"당신", ja です/ます) 최근 3답장 중 2번 → 경고(페르소나 붕괴 초기 신호). 진단 `trace.loop`
+  ④ **회상 효과**: Memory `recalled`·`used`(꺼낸 기억의 주제어가 답장에 나오면 쓰임) → 정렬에만 가산(쓰임 ×0.1, 최대 0.5) / 4번+ 꺼내도 0번이면 -0.5. 관련성 문턱(≥3)은 그대로. 진단: `recallPrecision`, 기억 목록에 (쓰임/꺼냄), `trace.recall`
+  ⑤⑥ **세션 브리핑** `agent/SessionBrief`(SOUL.md·세션 요약 대응, 템플릿): 3시간+ 공백 뒤 첫 그녀 메시지 턴에만 판단 블록에 `[Us] together N days · people she cares about · she likes · still unresolved` + `[Last time] Nh ago she was having a hard time ("…") — check once` 또는 `… talked about "…" — background only`(지난 세션 분위기 = 규칙 지각 40%+ 무거움, 화제 = 가장 긴 말 50자). 360자 상한. 오랜만의 "뭐해?"엔 recall이 비어 '나를 아는 존재'가 끊기던 빈자리
+  안 가져온 것: 지갑·복제·클라우드·모델 라우팅(원칙 충돌), 5단계 압축(ContextBudget로 충분), SOUL 자기 수정(4B가 페르소나를 스스로 고치면 붕괴 위험 — 템플릿으로 대체). 테스트 97(+6 `automaton.test.ts`), lint·tsc 통과, 규칙 84/120 유지, 순환 0. 미검증(실기기): 티어 전환 빈도(속도 추정 오탐 여부), 경고 힌트를 4B가 따르는지, 브리핑이 gapHint("옛 화제 잇지 말기")와 충돌 없는지 → 다음 진단 `trace.tier/loop/recall`로 확인
+  발견(미수정): `runTurn`의 gapH도 '지금 묶음'을 공백 무시하고 묶음 — 지난 세션 마지막 그녀 말에 답이 없었으면 공백을 0으로 봄(드묾). SessionBrief.previousSession은 공백 기준으로 자름

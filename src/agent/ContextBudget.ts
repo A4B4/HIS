@@ -13,6 +13,9 @@ export interface Perf {
   promptTps: number; // 프롬프트 처리 속도 (토큰/초, 지수 이동 평균)
   judgeMs: number | null; // LLM 욕구 판단 1회 시간 (실측 전 null)
   samples: number;
+  genTps?: number; // 답장 생성 속도 (지수 이동 평균) — 발열 추정 (DeviceTier)
+  genBase?: number; // 평소 생성 속도 = 최고치, 천천히 내려감 (기기가 원래 느리면 그게 평소가 됨)
+  genN?: number;
 }
 
 export const DEFAULT_PERF: Perf = { promptTps: 40, judgeMs: null, samples: 0 }; // 실측 전 보수적 가정 (중급 폰 CPU)
@@ -21,9 +24,15 @@ export const JUDGE_MAX_MS = 10_000; // 판단이 이보다 오래 걸리는 기�
 const ALPHA = 0.3;
 export const MIN_OPTIONAL = 60; // 아무리 느려도 가장 중요한 맥락 1개(기억 한 줄 정도)는 넣음 — 기억이 아예 사라지면 '나를 아는 존재'가 깨짐
 
-export function updatePerf(p: Perf, s: { promptTokens?: number; promptMs?: number; judgeMs?: number }): Perf {
+export function updatePerf(p: Perf, s: { promptTokens?: number; promptMs?: number; judgeMs?: number; genTps?: number; predicted?: number }): Perf {
   const ema = (old: number, v: number) => (p.samples === 0 ? v : old + ALPHA * (v - old));
   const next = { ...p };
+  if (s.genTps && (s.predicted ?? 0) >= 20) {
+    // 짧은 생성은 잡음
+    next.genTps = p.genTps == null ? s.genTps : p.genTps + ALPHA * (s.genTps - p.genTps);
+    next.genBase = Math.max(s.genTps, (p.genBase ?? 0) * 0.995);
+    next.genN = (p.genN ?? 0) + 1;
+  }
   if (s.promptTokens && s.promptMs && s.promptTokens >= 20) next.promptTps = ema(p.promptTps, (s.promptTokens / s.promptMs) * 1000); // 너무 짧은 샘플은 잡음
   if (s.judgeMs != null) next.judgeMs = p.judgeMs == null ? s.judgeMs : p.judgeMs + ALPHA * (s.judgeMs - p.judgeMs);
   next.samples = p.samples + 1;

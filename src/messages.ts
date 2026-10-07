@@ -2,7 +2,7 @@
 import type { Lang } from './i18n';
 import type { Msg } from './logic';
 import { shotsFor, systemPrompt, type MbtiType } from './persona';
-import { looksGarbled } from './guard';
+import { looksGarbled, stripSpecial } from './guard';
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -24,13 +24,15 @@ export function historyWindow(history: Msg[]): Msg[] {
 export function buildMessages(history: Msg[], lang: Lang, type: MbtiType, name: string, note?: string): ChatMsg[] {
   const turns: ChatMsg[] = [];
   for (const m of historyWindow(history)) {
-    if (!m.text.trim() || looksGarbled(m.text, lang)) continue; // 깨진·빈 말풍선은 모델에 다시 넣지 않음 (넣으면 깨진 말투를 따라 함)
+    const text = stripSpecial(m.text);
+    if (!text.trim() || looksGarbled(text, lang)) continue; // 깨진·빈 말풍선은 모델에 다시 넣지 않음 (넣으면 깨진 말투를 따라 함)
     const role = m.sender === 'me' ? 'user' : 'assistant';
     const last = turns[turns.length - 1];
-    if (last?.role === role) last.content += `\n${m.text}`;
-    else turns.push({ role, content: m.text });
+    if (last?.role === role) last.content += `\n${text}`;
+    else turns.push({ role, content: text });
   }
   while (turns[0]?.role === 'assistant') turns.shift(); // 선톡으로 시작하면 템플릿이 거부할 수 있음
+  note = note && stripSpecial(note); // 기억·캘린더 글도 그녀가 쓴 것
   if (note) {
     // 상황 안내는 마지막 user 턴으로 넣어 생성 차례를 모델에게 넘긴다
     const last = turns[turns.length - 1];

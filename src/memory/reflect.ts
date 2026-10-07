@@ -6,6 +6,7 @@ import type { Lang } from '../i18n';
 import type { Msg } from '../logic';
 import { shotsFor, systemPrompt, type MbtiType } from '../persona';
 import prompts from '../prompts.json';
+import { stripSpecial } from '../guard';
 import { KINDS, type Extracted, type MemoryStore } from './logic';
 
 const LANG_NAME: Record<Lang, string> = { ko: 'Korean', en: 'English', ja: 'Japanese' };
@@ -25,12 +26,12 @@ export function buildReflectMessages(pending: Msg[], store: MemoryStore, lang: L
   const known = store.items.filter((m) => !(m.kind === 'thread' && !m.open)).slice(0, 40).map((m) => `${m.kind}:${m.key}`);
   const open = store.items.filter((m) => m.kind === 'thread' && m.open).map((m) => `${m.key} — ${m.text}`);
   const chat = pending.map((m) => `${m.sender === 'me' ? 'She' : 'Me'}: ${m.text.replace(/\n/g, ' ')}`);
-  const task = [
+  const task = stripSpecial([
     prompts.reflect_instruction.replace(/\{LANG\}/g, LANG_NAME[lang]),
     `KNOWN: ${known.join(', ') || '(none)'}`,
     `OPEN THREADS:\n${open.join('\n') || '(none)'}`,
     `CHAT:\n${chat.join('\n')}`,
-  ].join('\n\n');
+  ].join('\n\n'));
   const shots = shotsFor(lang).flatMap(([u, a]) => [
     { role: 'user' as const, content: u },
     { role: 'assistant' as const, content: a },
