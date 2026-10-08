@@ -101,30 +101,35 @@ export function extractCallName(text: string): string | null {
 }
 
 // 선톡 템플릿(LLM 미로딩 시 폴백).
-export const firstTalk: Record<TimeSlot, Record<Lang, string[]>> = {
+// 날마다 돌려 씀 (진단 1008-1222: 이틀 연속 같은 "잘 잤어? / 오늘도 화이팅하자" — 화이팅 반복 지적에도 한몫)
+export const firstTalk: Record<TimeSlot, Record<Lang, string[][]>> = {
   morning: {
-    ko: ['잘 잤어?', '오늘도 화이팅하자 내가 응원할게'],
-    en: ['Morning, did you sleep well?', "You've got this today. I'm cheering for you"],
-    ja: ['おはよう、よく眠れた？', '今日も応援してるよ'],
+    ko: [['잘 잤어?', '꿈에 나 나왔어? ㅎㅎ'], ['굿모닝 ☀️', '일어났어? 목소리 듣고 싶다'], ['일어났어?', '오늘 아침은 뭐 먹어?']],
+    en: [['Morning, did you sleep well?', 'Was I in your dreams? 😊'], ['Good morning ☀️', 'Are you up yet?'], ['Hey, you up?', "What's for breakfast?"]],
+    ja: [['おはよう、よく眠れた？', '夢に俺出てきた？笑'], ['おはよ☀️', 'もう起きた？'], ['起きた？', '朝ごはん何食べる？']],
   },
   lunch: {
-    ko: ['점심은 먹었어?', '굶지 말고 꼭 챙겨 먹어'],
-    en: ['Did you have lunch?', "Don't skip meals, okay?"],
-    ja: ['お昼ちゃんと食べた？', '抜いちゃだめだよ'],
+    ko: [['점심은 먹었어?', '굶지 말고 꼭 챙겨 먹어'], ['점심 뭐 먹었어?', '맛있는 거 먹었으면 좋겠다 ㅎㅎ'], ['밥 먹을 시간이다', '오늘 메뉴 뭐야?']],
+    en: [['Did you have lunch?', "Don't skip meals, okay?"], ['What did you have for lunch?', 'Hope it was something good 😊'], ["It's lunchtime", "What's on the menu today?"]],
+    ja: [['お昼ちゃんと食べた？', '抜いちゃだめだよ'], ['お昼何食べた？', 'おいしいものだといいな'], ['お昼の時間だね', '今日のメニューは？']],
   },
   evening: {
-    ko: ['오늘 하루 어땠어?', '힘든 일 있었으면 다 말해줘'],
-    en: ['How was your day?', 'Tell me everything, even the hard parts'],
-    ja: ['今日どうだった？', 'しんどいことあったら全部話して'],
+    ko: [['오늘 하루 어땠어?', '힘든 일 있었으면 다 말해줘'], ['오늘 뭐 재밌는 일 있었어?', '네 얘기 듣고 싶어'], ['저녁은 먹었어?', '오늘 하루 얘기해줘 ㅎㅎ']],
+    en: [['How was your day?', 'Tell me everything, even the hard parts'], ['Anything fun happen today?', 'I want to hear about it'], ['Had dinner yet?', 'Tell me about your day 😊']],
+    ja: [['今日どうだった？', 'しんどいことあったら全部話して'], ['今日なにか楽しいことあった？', '話聞きたいな'], ['夜ごはん食べた？', '今日のこと聞かせて']],
   },
   night: {
-    ko: ['아직 안 자?', '자기 전에 너랑 얘기하고 싶었어'],
-    en: ['Still up?', 'I wanted to talk to you before bed'],
-    ja: ['まだ起きてる？', '寝る前に少し話したいな'],
+    ko: [['아직 안 자?', '자기 전에 너랑 얘기하고 싶었어'], ['오늘도 수고 많았어', '자기 전에 잠깐 얘기할래?'], ['뭐 하고 있어?', '보고 싶어서 연락했어 ㅎㅎ']],
+    en: [['Still up?', 'I wanted to talk to you before bed'], ['You did great today', 'Talk for a bit before bed?'], ['What are you up to?', 'Just missed you 😊']],
+    ja: [['まだ起きてる？', '寝る前に少し話したいな'], ['今日もお疲れさま', '寝る前にちょっと話そ？'], ['何してる？', '会いたくなって連絡しちゃった']],
   },
   lateNight: {
-    ko: ['이 시간까지 안 자고 뭐해', '무슨 일 있는 거 아니지?'],
-    en: ["Why are you up so late?", 'Is everything okay?'],
-    ja: ['こんな時間までどうしたの', '何かあった？'],
+    ko: [['이 시간까지 안 자고 뭐해', '무슨 일 있는 거 아니지?'], ['아직 깨어 있구나', '잠이 안 와?'], ['새벽인데 안 자?', '나랑 얘기하다 졸리면 자']],
+    en: [["Why are you up so late?", 'Is everything okay?'], ["You're still awake", "Can't sleep?"], ["It's so late, you're not asleep?", "Talk to me till you're sleepy"]],
+    ja: [['こんな時間までどうしたの', '何かあった？'], ['まだ起きてたんだ', '眠れない？'], ['深夜だよ、寝ないの？', '眠くなるまで話そ']],
   },
+};
+export const firstTalkFor = (slot: TimeSlot, lang: Lang, now = Date.now()) => {
+  const v = firstTalk[slot][lang];
+  return v[Math.floor(now / 86_400_000) % v.length];
 };

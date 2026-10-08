@@ -12,7 +12,7 @@ import type { Lang } from '../i18n';
 import { stats, unloadLlm } from '../llm';
 import { softEnd, splitIntoBubbles, timeSlot, unansweredText, type Msg } from '../logic';
 import { planPacing, remainingThink } from '../pacing';
-import { askName, extractCallName, failLine, firstTalk, setPersonalShots, type MbtiType } from '../persona';
+import { askName, extractCallName, failLine, firstTalkFor, setPersonalShots, type MbtiType } from '../persona';
 import { clearChatNotification, clearFollowups, dueFollowups, ensureNotifPermission, followupNote, followupTemplate, markDelivered, nextFollowAt, notifyReply, registerFromMessage } from '../proactive';
 import { loadFavorites, loadLessons, loadMood, loadMsgs, loadRelationship, saveCalendar, saveFavorites, saveLessons, saveMood, saveMsgs, saveRelationship, type Settings } from '../storage';
 import { learn, type Lessons } from '../lessons';
@@ -32,7 +32,8 @@ const UNLOAD_AFTER_MS = 5 * 60_000; // 앱을 떠나고 5분 지나면 모델(4.
 // 실측(진단 4차): 3개 연속 전송 → 재생성으로 첫 말풍선 54~191초
 const COMPOSE_HOLD_MS = 4000; // 2.5초 → 4초 (진단 6차: "입력중 버튼이 너무 빠르게 뜬다, 입력 중일 땐 기다려 줘")
 // 말이 이어지는 꼴로 끝났으면("~다가도", "참 이게", "근데,") 다음 말풍선을 조금 더 기다림 (실사용: 끊어 보내는 중간에 엉뚱한 답)
-const UNFINISHED = /(는데|은데|인데|던데|다가도?|지만|니까|면서|하고|이게|그게|근데|그래서|그러니까|[,，、…~]|\.{2,}|\band|\bbut|\bso|\bbecause|けど|から|って|し)$/i;
+// 조사로 끝난 조각도 ("너가", "아니 지금은", "너의 기술적인 문제를" — 진단 1008-1222: 조각마다 생성 시작→폐기 3회, 발열·배터리)
+const UNFINISHED = /(는데|은데|인데|던데|다가도?|지만|니까|면서|하고|이게|그게|근데|그래서|그러니까|그리고|[가를을은는]|[,，、…~]|\.{2,}|\band|\bbut|\bso|\bbecause|けど|から|って|し)$/i;
 const UNFINISHED_MS = 6000;
 const stillTalking = (list: Msg[]) => {
   const m = [...list].reverse().find((x) => x.sender === 'me');
@@ -88,12 +89,17 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
   }, []);
   const push = useCallback((m: Msg) => commit([...msgsRef.current, m]), [commit]);
 
-  const sendBursts = useCallback(async (text: string, userText = '') => {
+  // target: 이 답장이 답하는 그녀 메시지. 기다리는 사이 그녀가 새로 보내면 남은 말풍선은 버림 → 보낸 개수 반환
+  // (진단 1008-1222: 입력 중이라 붙잡아 둔 옛 답이 그녀가 보내는 순간 터져 새 말에 대한 답처럼 보임 — "장고 끝에 악수" 6회)
+  const sendBursts = useCallback(async (text: string, userText = '', target?: string): Promise<number> => {
     const parts = splitIntoBubbles(text).filter((p) => p.trim()); // 빈 말풍선 금지 (실기기에서 발생)
-    if (!parts.length) return;
+    if (!parts.length) return 0;
     const plan = planPacing(userText, parts);
+    const stale = () => !!target && lastUserId(msgsRef.current) !== target;
+    let sent = 0;
     for (let i = 0; i < parts.length; i++) {
       while (composing()) await wait(300); // 그녀가 입력 중이면 말풍선도 기다림 — 말 끊지 않기 (사용자 요청: 답이 너무 빨리 들이닥침)
+      if (stale()) break;
       setTyping(true);
       await paced(plan.typing[i]);
       while (composing()) {
@@ -101,14 +107,17 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
         await wait(300);
       }
       setTyping(false);
+      if (stale()) break;
+      sent++;
       push({ id: uid(), sender: 'bf', text: parts[i], ts: Date.now(), ...(userText ? {} : { proactive: true }) });
       await paced(plan.gaps[i]);
     }
     // 앱을 보고 있지 않으면 메신저처럼 알림 (같은 알림을 최신 답장으로 덮어씀)
-    if (AppState.currentState !== 'active' && parts.length) {
+    if (AppState.currentState !== 'active' && sent) {
       const { name: n, lang: l, preview: p } = opts.current;
-      notifyReply(n, parts.join(' '), l, p).catch(() => {});
+      notifyReply(n, parts.slice(0, sent).join(' '), l, p).catch(() => {});
     }
+    return sent;
   }, [push]);
 
   // 일정 안부 선톡: 끝난 일정이 있으면 먼저 말을 건다. 다른 답장 중이면 그 뒤에 실행.
@@ -247,11 +256,12 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
           setTyping(false);
           continue;
         }
-        regen = 0;
-        answered.current = target;
         if (!lead) await paced(remainingThink(pre, Date.now() - t0)); // 생성 시간은 고민 시간에서 차감
         setTyping(false);
-        await sendBursts(lead ? withoutLead(text, lead) : text, userText);
+        const sent = await sendBursts(lead ? withoutLead(text, lead) : text, userText, target);
+        if (!lead && !sent && lastUserId(msgsRef.current) !== target) continue; // 한마디도 못 했는데 그녀가 더 보냄 → 전부 읽고 다시
+        regen = 0;
+        answered.current = target;
         const first = msgsRef.current.find((m) => m.sender === 'bf' && m.ts > sentAt);
         if (first) patchLastTrace({ firstBubbleMs: first.ts - sentAt });
       }
@@ -289,7 +299,7 @@ export function useChat({ ready, engine, lang, type, name, preview, userName, as
       if (last && Date.now() - last.ts <= SILENCE_MS) return;
       busy.current = true;
       await wait(700);
-      if (!(await askOpenThread())) await sendBursts(firstTalk[timeSlot()][opts.current.lang].join('\n'));
+      if (!(await askOpenThread())) await sendBursts(firstTalkFor(timeSlot(), opts.current.lang).join('\n'));
       busy.current = false;
       respond(); // 선톡 중 보낸 메시지가 있으면 답장
     });

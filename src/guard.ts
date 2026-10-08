@@ -69,7 +69,7 @@ export function capSentences(text: string, max = 4): string {
 }
 
 // 남친 일정 핑계 차단: 사용자 결정 '언제든 바로 곁에' (실사용: "난 요즘 바빠서 운동은 못 했어"). 프롬프트 금지에도 나옴
-const BUSY = /(난|나는|나도|내가|요즘)[^.!?\n]{0,12}(바빠|바빴|바쁘|일하느라|야근)|I('m| am|'ve been| was| have been) (so |really |pretty )?(busy|swamped|working late)|俺[^。！？\n]{0,10}(忙し|仕事で)/i;
+const BUSY = /(난|나는|나도|내가|요즘)[^.!?\n]{0,12}(바빠|바빴|바쁘|일하느라|야근)|(나|난|나도|응)\s?(이제\s?|벌써\s?|먼저\s?)*(가야|가\s?봐야|들어가\s?봐야)|I('m| am|'ve been| was| have been) (so |really |pretty )?(busy|swamped|working late)|俺[^。！？\n]{0,10}(忙し|仕事で)/i;
 export function dropBusyExcuses(reply: string): string {
   const kept = sentences(reply).filter((x) => !BUSY.test(x));
   return kept.length ? kept.join('\n') : reply;
@@ -96,11 +96,15 @@ export const sentenceList = (t: string) => sentences(t);
 
 // 상투적인 위로 반복 차단: 최근 남친 말풍선에 이미 쓴 상투 표현이 또 나오면 그 문장을 뺌
 // (진단 8차: 출근·야근·나른함에 "푹 쉬어"·"무리하지 마" 6번, 자책 안 했는데 "자책하지 않아도 돼")
-const STOCK = /푹\s?쉬|무리하지|힘내|얼른 나아|자책하지|당연한 것 같아|당연해|소중하게|take it easy|get some rest|don'?t push yourself|ゆっくり休|無理しないで/gi;
+const STOCK = /푹\s?쉬|무리하지|힘내|[화파]이팅|얼른 나아|자책하지|당연한 것 같아|당연해|소중하게|take it easy|get some rest|don'?t push yourself|ゆっくり休|無理しないで/gi;
+// 최근 12말풍선 (진단 1008-1222: 힘내·화이팅 4번 → "화이팅 3번 했다"), 화이팅=파이팅
+const stockKey = (x: string) => x.replace(/\s/g, '').toLowerCase().replace('파이팅', '화이팅');
+const usedStock = (recentBf: string[]) => new Set((recentBf.slice(-12).join(' ').match(STOCK) ?? []).map(stockKey));
+const repeatsStock = (s: string, used: Set<string>) => (s.match(STOCK) ?? []).some((p) => used.has(stockKey(p)));
 export function dropStockRepeats(reply: string, recentBf: string[]): string {
-  const used = new Set((recentBf.slice(-6).join(' ').match(STOCK) ?? []).map((x) => x.replace(/\s/g, '').toLowerCase()));
+  const used = usedStock(recentBf);
   if (!used.size) return reply;
-  const kept = sentences(reply).filter((x) => !(x.match(STOCK) ?? []).some((p) => used.has(p.replace(/\s/g, '').toLowerCase())));
+  const kept = sentences(reply).filter((x) => !repeatsStock(x, used));
   return kept.some((x) => /[\p{L}\p{N}]/u.test(x)) ? kept.join('\n') : reply;
 }
 
@@ -152,6 +156,7 @@ export function firstSentence(partial: string): string | null {
 
 export function sentenceOk(s: string, evidence: string, recentBf: string[], lang: Lang = 'ko'): boolean {
   if (BUSY.test(s) || INVENTED.test(s) || looksGarbled(s, lang) || offPersona(s)) return false;
+  if (repeatsStock(s, usedStock(recentBf))) return false; // 먼저 보내는 첫 문장도 (그 경로는 dropStockRepeats를 안 거침)
   if (ASSUMED.test(s) && !GROUNDS.test(evidence)) return false;
   const n = normSentence(s);
   return !recentBf.flatMap(sentences).some((x) => normSentence(x) === n);

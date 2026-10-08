@@ -42,7 +42,10 @@ export function buildReflectMessages(pending: Msg[], store: MemoryStore, lang: L
 // 대화 방식·앱에 대한 피드백은 그녀의 삶이 아님 → 기억하지 않음. 열린 고리로 남으면 나중에 "그 일 괜찮아?"로 먼저 물어볼 위험
 // (진단 5~7차: "relationship:대화 속도 — 자연스럽게 나타나도록 해"가 계속 남음. reflect 지시만으로는 기존 항목이 안 지워짐)
 const CHAT_META = /대화\s?(속도|방식|흐름)|말투|답장|문맥|동문서답|입력\s?중|인공지능|챗봇|자비스|\bAI\b|repl(y|ies)|chatbot|返信|チャット/i;
-export const isChatMeta = (m: { key: string; text: string }) => CHAT_META.test(`${m.key} ${m.text}`);
+// 정보 없는 항목도 버림 (진단 1008-1222: "person:헬로 — 헬로", "person:안녕", "person:나 — 죽은 줄 알았다", "person:회사 — 회사다")
+const TRIVIAL_KEY = /^(나|너|저|우리|안녕|헬로|할로|하이|me|you|i|hi|hello|hey)$/i;
+export const isChatMeta = (m: { key: string; text: string }) =>
+  CHAT_META.test(`${m.key} ${m.text}`) || TRIVIAL_KEY.test(m.key.trim()) || m.text.replace(/\s/g, '').length <= 3;
 export function dropChatMeta(ex: Extracted): Extracted {
   return { ...ex, memories: ex.memories.filter((m) => !isChatMeta(m)) };
 }

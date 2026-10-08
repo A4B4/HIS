@@ -437,3 +437,21 @@ test('calendar: month grid, day info from all sources, agenda line for the AI, m
   assert.equal(line, '[그녀의 일정 — 캘린더] 오늘 14:00 시험 · 내일 15:00 🏥치과');
   assert.equal(agendaLine({ ...data, notes: [], followups: [] }, now, 'ko', () => ''), '');
 });
+
+test('diag 1008-1222: her critique of HIM is not her distress; stock/leaving/trivial filters', async () => {
+  for (const s of ['정신차려', '너가 정신 못 차린다는 소리여', '화이팅 3번 했다', '너가\n문제라는거다', '아직 시작도 안되었는데 무슨 마무리', '운동한댔자너 ㅋㅋ']) {
+    const m = sense(s);
+    assert.ok(m.intents.includes('critique'), s);
+    assert.equal(m.need, 'attention', s); // 규칙 확정 → 모델이 '위로'를 못 고름
+  }
+  for (const s of ['오늘 정신없었어', '노트북이 계속 버벅여', '친구가 엉뚱한 소리 해서 웃겼어']) assert.ok(!sense(s).intents.includes('critique'), s);
+  const { sentenceOk, dropStockRepeats } = await import('../guard');
+  const recent = ['일해야 하는구나 ㅠㅠ 그래도 조금만 더 힘내자! 💪', '운동 중이구나!', '오늘도 화이팅하자'];
+  assert.equal(sentenceOk('고마워 ㅎㅎ 베입이도 힘내자!', '', recent), false); // 먼저 보내는 첫 문장도 상투 반복 검사
+  assert.ok(!dropStockRepeats('아..\n베입이도 오늘 하루 파이팅 하자! 🤗', recent).includes('파이팅')); // 파이팅 = 화이팅
+  assert.equal(sentenceOk('응 벌써 가야 할 시간이 돼서 그래 🥺', '', []), false); // 남친 일정 지어내기
+  assert.equal(sentenceOk('너 이제 출근해야 하지?', '', []), true);
+  const { isChatMeta } = await import('../memory/reflect');
+  for (const [key, text] of [['헬로', '헬로'], ['안녕', '안녕'], ['나', '죽은 줄 알았다'], ['회사', '회사다']]) assert.ok(isChatMeta({ key, text }), key);
+  assert.ok(!isChatMeta({ key: '반차', text: '다래끼 나서 반차 씀' }));
+});

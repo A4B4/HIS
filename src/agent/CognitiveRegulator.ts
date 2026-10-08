@@ -17,7 +17,7 @@ export interface Strategy {
   move?: Move; // v10: 이번 턴 할 일 (모델 판단 또는 규칙 기본값, 최종)
 }
 
-const ORDER: Intent[] = ['correction', 'self_blame', 'complaint', 'reassure_check', 'subtext', 'jealousy', 'appearance', 'anniversary'];
+const ORDER: Intent[] = ['correction', 'critique', 'self_blame', 'complaint', 'reassure_check', 'subtext', 'jealousy', 'appearance', 'anniversary'];
 const MAX_DIRECTIVES = 3; // 소형 모델이 헷갈리지 않게 상한
 const HEAVY_NEEDS: Stance[] = ['crisis', 'space', 'comfort', 'reassurance'];
 

@@ -5,7 +5,7 @@ import type { Engine } from '../engine';
 import prompts from '../prompts.json';
 import { dropAdvice, dropQuestions, dropRepeatProbe, dropRepeats, dropStockRepeats, sentenceList, finalizeReply, firstSentence, looksGarbled, sentenceOk } from '../guard';
 import type { Lang } from '../i18n';
-import type { Msg } from '../logic';
+import { timeSlot, type Msg, type TimeSlot } from '../logic';
 import { callNameLine, herCalls, type MbtiType } from '../persona';
 import { breakLoop, headOf, loopCheck } from './LoopDetector';
 import { lessonHints, strictQuestions, type Lessons } from '../lessons';
@@ -27,6 +27,12 @@ export interface Turn {
 
 
 const NOW_LABEL: Record<Lang, string> = { ko: '[지금]', en: '[Now]', ja: '[今]' };
+// 시각에 하루 중 때를 붙임 — 숫자만으론 4B가 아침 7:52에 "하루 마무리 잘 하고 있어?" (진단 1008-1222)
+const SLOT_LABEL: Record<Lang, Record<TimeSlot, string>> = {
+  ko: { morning: '아침', lunch: '점심', evening: '오후·저녁', night: '밤', lateNight: '새벽' },
+  en: { morning: 'morning', lunch: 'midday', evening: 'afternoon/evening', night: 'night', lateNight: 'late night' },
+  ja: { morning: '朝', lunch: '昼', evening: '午後・夕方', night: '夜', lateNight: '深夜' },
+};
 
 export async function runTurn(
   engine: Engine,
@@ -57,7 +63,7 @@ export async function runTurn(
   const recentBf = history.slice(-12).filter((m) => m.sender === 'bf').map((m) => m.text);
   const loop = loopCheck(history, lang, herCalls()); // 같은 첫마디·끝말 2연속 → 경고, 3연속 → 이번 답장에서 뺌 / 존댓말 이탈 → 경고
   // 지금 시각 (진단 6차: 저녁 8시에 "혹시 아침 일찍 가려고?") + 한동안 이름을 안 불렀으면 이번에 부르기
-  const clock = `${NOW_LABEL[lang]} ${prompts.weekdays[lang][now.getDay()]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const clock = `${NOW_LABEL[lang]} ${prompts.weekdays[lang][now.getDay()]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} (${SLOT_LABEL[lang][timeSlot(now)]})`;
   // 대화 공백: 지난 대화와 3시간+ 떨어졌으면 옛 화제를 잇지 말고 지금 말에 답하게 (진단 8차: 아침 "일어났니"에 전날 밤 찜질 얘기)
   const gapH = i > 0 && i < history.length ? (history[i].ts - history[i - 1].ts) / 3_600_000 : 0;
   const gapHint = gapH >= 3 ? [`${Math.floor(gapH)} hours passed since your last talk: reply to what she says now, don't continue the old topic`] : [];

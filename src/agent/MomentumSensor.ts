@@ -22,7 +22,8 @@ export type Intent =
   | 'distance' // 분명한 거리 요청
   | 'self_blame' // 자책·인지 왜곡
   | 'ask_about_him' // 남친의 하루를 물음·따뜻한 말
-  | 'correction'; // "아니야 그게 아니라" — 남친이 오해함
+  | 'correction' // "아니야 그게 아니라" — 남친이 오해함
+  | 'critique'; // 남친의 실수·부족을 짚음 (잊음·느림·엉뚱·같은 말) — 그녀 고민이 아님
 
 export interface Momentum {
   mood: Mood; // 타이핑 호흡에도 사용
@@ -42,7 +43,7 @@ export function ruleNeed(risk: Momentum['risk'], intents: Intent[], mood: Mood):
   if (risk === 'crisis') return 'crisis';
   if (intents.includes('distance')) return 'space';
   if (intents.some((i) => i === 'self_blame' || i === 'appearance')) return 'reassurance';
-  if (intents.some((i) => i === 'complaint' || i === 'jealousy' || i === 'anniversary' || i === 'reassure_check' || i === 'subtext')) return 'attention';
+  if (intents.some((i) => i === 'complaint' || i === 'critique' || i === 'jealousy' || i === 'anniversary' || i === 'reassure_check' || i === 'subtext')) return 'attention';
   if (intents.includes('ask_about_him')) return 'connect'; // "너도 피곤했지?"의 '피곤'은 그녀가 아니라 남친 얘기
   if (mood === 'heavy') return 'comfort';
   if (intents.includes('good_news')) return 'celebrate';
@@ -61,6 +62,8 @@ const RULES: [Intent, RegExp][] = [
   ['appearance', /살\s?찐|살쪘|못생|거울|뚱뚱|fat|ugly|mirror|太った|可愛くない|鏡/i],
   ['ask_about_him', /너는 오늘|너도 고생|오늘 하루 어땠어|넌 어땠어|how was your day|you must be tired|what about you|あなたも(お疲れ|大変)|今日どうだった/i],
   ['subtext', /^(됐어|몰라|아 몰라|짜증나|그냥|ㅇㅇ|응|whatever|fine\.?|forget it|もういい|別に|知らない)[.!~ ]*$|다 짜증나|everything'?s (just )?annoying|全部イライラ/i],
+  // 진단 1008-1222: "정신차려", "너가 문제라는거다", "운동한댔자너" → 규칙이 못 잡아 모델이 위로("많이 지치겠다")를 고름
+  ['critique', /정신\s?(차려|못\s?차)|너(가|는|도)?\s?(진짜\s?|좀\s?)?(문제|이상해|엉뚱|느려|느리|버벅|왜\s?그래)|(한|했|말했|얘기했)?댔잖|댔자너|했잖아|했자너|아까 말했|또 같은 말|(\d|두|세|네)\s?번(이나|째)?\s?했|무슨 마무리|로봇 같|기계 같|you (forgot|keep|already asked)|i (already )?told you|you'?re (so )?(slow|weird)|get it together|さっき言った|言ったじゃん|また同じ|しっかりして/i],
   ['correction', /아니야|그게 아니라|아니고|그런 게 아니라|not that|that'?s not what|違う|そうじゃなくて|そうじゃない/i],
 ];
 
